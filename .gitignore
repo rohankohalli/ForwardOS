@@ -1,0 +1,10 @@
+# Local working notes and planning material
+/docs/
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+
+# Local-only assets
+*.local
