@@ -1,0 +1,40 @@
+import express from 'express'
+import { createAuthRouter } from './auth/routes.js'
+
+function sameOrigin(request) {
+  const origin = request.get('origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).origin === `${request.protocol}://${request.get('host')}`
+  } catch {
+    return false
+  }
+}
+
+export function createApp({ sequelize, models, secureCookies = false }) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use(express.json({ limit: '16kb' }))
+  app.use((request, response, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return next()
+    if (!sameOrigin(request)) return response.status(403).json({ error: 'Request origin is not allowed.' })
+    return next()
+  })
+
+  app.get('/api/health', (request, response) => response.json({ status: 'ok' }))
+  app.use('/api/auth', createAuthRouter({
+    sequelize,
+    User: models.User,
+    UserSession: models.UserSession,
+    PlayerState: models.PlayerState,
+    secureCookies,
+  }))
+
+  app.use((error, request, response, next) => {
+    if (response.headersSent) return next(error)
+    request.app.get('logger')?.error?.(error)
+    return response.status(500).json({ error: 'Something went wrong.' })
+  })
+
+  return app
+}
