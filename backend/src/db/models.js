@@ -54,6 +54,8 @@ export const HabitLog = sequelize.define('HabitLog', {
   localDate: { type: DataTypes.DATEONLY, allowNull: false },
   loggedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   kind: { type: DataTypes.ENUM('good', 'badOccurrence', 'badWeekReview'), allowNull: false },
+  occurrenceCount: { type: DataTypes.INTEGER, allowNull: true, validate: { min: 0, max: 7 } },
+  isUndone: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   idempotencyKey: { type: DataTypes.STRING(120), allowNull: false, unique: true },
   goodHabitDayKey: { type: DataTypes.STRING(120), allowNull: true, unique: true },
 }, {
@@ -127,6 +129,7 @@ export const MissionFeedback = sequelize.define('MissionFeedback', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   userId: { type: DataTypes.UUID, allowNull: false },
   missionInstanceId: { type: DataTypes.UUID, allowNull: false },
+  missionId: { type: DataTypes.STRING(64), allowNull: false },
   rating: { type: DataTypes.ENUM('good', 'notForMe'), allowNull: false },
 }, {
   tableName: 'mission_feedback',
@@ -137,6 +140,7 @@ export const ExpeditionProgress = sequelize.define('ExpeditionProgress', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   userId: { type: DataTypes.UUID, allowNull: false },
   expeditionId: { type: DataTypes.INTEGER, allowNull: false, validate: { min: 1, max: 3 } },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: false },
   rewardChoice: { type: DataTypes.ENUM('fuelPerMission', 'discount'), allowNull: false },
   completedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
 }, {

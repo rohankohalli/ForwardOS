@@ -1,11 +1,17 @@
 const navItems = [
   { icon: '⌂', label: 'Bridge', href: '#bridge' },
   { icon: '✦', label: 'Missions', href: '#missions' },
+  { icon: '◎', label: 'Goals', href: '#goals' },
   { icon: '◈', label: 'Skills', href: '#skills' },
   { icon: '▤', label: 'Logbook', href: '#logbook' },
+  { icon: '↗', label: 'Expeditions', href: '#expeditions' },
 ]
 
-export default function NavigationSidebar({ activeSection = 'bridge', onNavigate }) {
+export default function NavigationSidebar({ activeSection = 'bridge', onNavigate, user, playerState, onSignOut }) {
+  const name = user?.email?.split('@')[0] ?? 'Pilot'
+  let level = 1
+  let xpRemaining = Math.max(0, playerState?.totalXp ?? 0)
+  while (xpRemaining >= level * 100) { xpRemaining -= level * 100; level += 1 }
   return (
     <aside className="sidebar" aria-label="Main navigation">
       <a className="brand" href="#top" aria-label="ForwardOS home">
@@ -17,8 +23,8 @@ export default function NavigationSidebar({ activeSection = 'bridge', onNavigate
         <div className="pilot-avatar" aria-hidden="true"><span>✦</span></div>
         <div>
           <p className="eyebrow">YOUR PILOT</p>
-          <strong>Cadet Nova</strong>
-          <span className="rank">LEVEL 04 <i /> ORBITAL TRAINEE</span>
+          <strong>{name}</strong>
+          <span className="rank">LEVEL {String(level).padStart(2, '0')} <i /> PILOT</span>
         </div>
       </div>
 
@@ -33,8 +39,8 @@ export default function NavigationSidebar({ activeSection = 'bridge', onNavigate
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="fuel-pill"><span>◉</span><div><b>34</b><small>FUEL CELLS</small></div><span className="fuel-plus">+</span></div>
-        <button className="profile-button"><span className="profile-dot">N</span><span>Nova's profile</span><span className="more">···</span></button>
+        <div className="fuel-pill"><span>◉</span><div><b>{playerState?.fuelBalance ?? 0}</b><small>FUEL CELLS</small></div></div>
+        <button className="profile-button" onClick={onSignOut}><span className="profile-dot">{name[0]?.toUpperCase() ?? 'P'}</span><span>{user?.email ?? 'Pilot'}</span><span className="more">↗</span></button>
       </div>
     </aside>
   )

@@ -9,7 +9,8 @@ async function start() {
   await sequelize.authenticate()
   if (process.env.DB_SYNC === 'true') await sequelize.sync()
 
-  const app = createApp({ sequelize, models, secureCookies })
+  const allowedOrigins = process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN] : []
+  const app = createApp({ sequelize, models, secureCookies, allowedOrigins })
   const server = app.listen(port, () => {
     process.stdout.write(`ForwardOS API listening on port ${port}\n`)
   })

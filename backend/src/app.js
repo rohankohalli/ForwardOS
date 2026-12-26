@@ -2,23 +2,24 @@ import express from 'express'
 import { createAuthRouter } from './auth/routes.js'
 import { createGameRouter } from './routes/game.js'
 
-function sameOrigin(request) {
+function sameOrigin(request, allowedOrigins) {
   const origin = request.get('origin')
   if (!origin) return false
   try {
-    return new URL(origin).origin === `${request.protocol}://${request.get('host')}`
+    return new URL(origin).origin === `${request.protocol}://${request.get('host')}` || allowedOrigins.has(new URL(origin).origin)
   } catch {
     return false
   }
 }
 
-export function createApp({ sequelize, models, secureCookies = false }) {
+export function createApp({ sequelize, models, secureCookies = false, allowedOrigins = [] }) {
   const app = express()
+  const trustedOrigins = new Set(allowedOrigins)
   app.disable('x-powered-by')
   app.use(express.json({ limit: '16kb' }))
   app.use((request, response, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return next()
-    if (!sameOrigin(request)) return response.status(403).json({ error: 'Request origin is not allowed.' })
+    if (!sameOrigin(request, trustedOrigins)) return response.status(403).json({ error: 'Request origin is not allowed.' })
     return next()
   })
 
@@ -41,6 +42,9 @@ export function createApp({ sequelize, models, secureCookies = false }) {
     PlayerState: models.PlayerState,
     LedgerEvent: models.LedgerEvent,
     SkillProgress: models.SkillProgress,
+    MissionInstance: models.MissionInstance,
+    MissionFeedback: models.MissionFeedback,
+    ExpeditionProgress: models.ExpeditionProgress,
   }))
 
   app.use((error, request, response, next) => {

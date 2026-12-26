@@ -132,4 +132,21 @@ describe('HTTP app security basics', () => {
     expect(models.SkillProgress.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', skill: 'Strength' } }))
     expect(sequelize.transaction).toHaveBeenCalledTimes(2)
   })
+
+  it('does not allow undoing another user’s log', async () => {
+    const { app } = appWithMocks()
+    const signup = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'forwardos.test')
+      .set('Origin', 'http://forwardos.test')
+      .send({ email: 'nova@example.com', password: 'forwardos-test-password' })
+    const cookie = signup.headers['set-cookie'][0].split(';')[0]
+    const response = await request(app)
+      .post('/api/game/logs/other-user-log/undo')
+      .set({ Host: 'forwardos.test', Origin: 'http://forwardos.test', Cookie: cookie, 'x-csrf-token': signup.body.csrfToken })
+      .send({})
+
+    expect(response.status).toBe(404)
+    expect(response.body.error).toBe('Good habit log not found.')
+  })
 })

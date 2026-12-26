@@ -1,44 +1,70 @@
 # ForwardOS
 
-ForwardOS is intended to be a sci-fi progression game powered by real-life actions, not a conventional habit tracker with a game layer added on. Players build habits, log progress, earn XP, improve character skills, and advance through adaptive missions. The aim is to make real personal growth feel like meaningful progress in a game world. The current source is still a starter: the frontend displays the default Vite page and the backend entry file is empty.
+ForwardOS turns real-life actions into sci-fi character progression. Set a goal, connect a good habit to a skill, log an action, and watch XP, missions, and fuel respond. Bad-habit goals use an end-of-week check-in with supportive rewards and no penalties.
 
-## Repository layout
+The first release is a responsive web app. It includes account authentication, saved progress, Strength/Focus/Vitality skills, weekly missions, and three fuel-funded expeditions.
+
+## Requirements
+
+- Node.js 20.6 or newer
+- MySQL 8.0 or newer
+- npm
+
+## Run locally
+
+1. Create a MySQL database and user. For a local MySQL shell, an example is:
+
+   ```sql
+   CREATE DATABASE forwardos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'forwardos'@'localhost' IDENTIFIED BY 'choose-a-local-password';
+   GRANT ALL PRIVILEGES ON forwardos.* TO 'forwardos'@'localhost';
+   ```
+
+2. Copy `backend/.env.example` to `backend/.env`. Fill in `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` for your local MySQL. Keep `.env` private. The example runs schema synchronization for local development (`DB_SYNC=true`).
+
+3. Install and start the API:
+
+   ```sh
+   cd backend
+   npm install
+   npm run dev
+   ```
+
+4. In a second terminal, start the web app:
+
+   ```sh
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+5. Open <http://localhost:5080>. The Vite server proxies `/api` to the backend on port 3000.
+
+## Commands
+
+From `backend/`, `npm test` runs the unit and API tests, and `npm run test:e2e` runs the browser flow. On a new machine, install its browser once with `npx playwright install chromium`. From `frontend/`, `npm run lint` checks the source and `npm run build` creates the production bundle.
+
+## Project layout
 
 ```text
-ForwardOS/
-├── frontend/   React 19 + Vite application
-└── backend/    Node.js backend scaffold with Express and MySQL dependencies
+backend/src/auth/       password hashing, sessions, and auth routes
+backend/src/db/         MySQL connection and Sequelize models
+backend/src/rules/      pure progression, date, and mission rules
+backend/src/routes/     authenticated game API
+backend/src/services/   transactional XP and fuel ledger
+frontend/src/components/ mobile-first screens and reusable UI
+frontend/src/lib/       same-origin API client
 ```
 
-See the [frontend README](frontend/README.md) for frontend commands and source layout.
+## Game rules and security
 
-## Run the frontend
+- Good habits have a weekly target from 1 to 7, award XP on a valid daily log, and can only be logged for today or yesterday in the account time zone.
+- Goals grow Strength, Focus, or Vitality. Weekly missions are selected from stable templates using goal skills, underdeveloped skills, and player feedback.
+- Fuel is earned from weekly habit targets, completed missions, and bad-habit weeks within the player’s limit. Bad-habit reviews happen after the week ends and never remove XP or impose a penalty.
+- Ledger events are append-only, idempotent, tagged with a rules version, and written with their cached balance update in one database transaction.
+- Passwords use Node’s scrypt hashing. Session tokens are stored as hashes, cookies are `httpOnly`, and state-changing requests require same-origin checks and a CSRF token.
+- Game reads and writes are scoped to the signed-in user. The repository contains no real user data or credentials.
 
-```sh
-cd frontend
-npm install
-npm run dev
-```
+## Current limitations
 
-Vite prints the local URL after it starts. Other frontend commands are `npm run build`, `npm run preview`, and `npm run lint`.
-
-## Backend status
-
-The backend package declares Express and `mysql2`, but `backend/src/index.js` is empty. There are no API routes or database connection settings yet, so there is no working backend to start. The package script named `test` runs Node in watch mode against that entry file; it does not run a test suite.
-
-## Product direction
-
-- Make progress feel fun, clear, and rewarding over time.
-- Track both good habits to build and bad habits to reduce.
-- Calculate XP from activity, with streak maintenance as an important factor.
-- Increase the user's level as XP accumulates.
-- Let habits improve related character skills, such as workouts increasing Strength.
-- Ask players what they want to achieve, then adapt mini-missions to their habits, progress, and feedback instead of relying only on fixed quests.
-- Raise suggested mission difficulty gradually as the player maintains a streak; ease it when they lose focus or fall behind.
-
-## Platform plan
-
-Start with a mobile-responsive web app, then consider a dedicated mobile app later. The first experience should make logging habits and checking progression easy on a phone browser.
-- Set weekly or monthly limits for bad habits, with the allowed number decreasing over time.
-
-Exact XP values, streak rules, time periods, and how goals or limits change are documented in local working notes. The public project documentation will focus on setup, architecture, and the challenge submission.
+Local schema creation uses Sequelize `sync()` for the first runnable build. A production deployment should use reviewed, versioned migrations and a deployment-specific secret configuration. The app has no external AI service, social features, notifications, or medical advice.

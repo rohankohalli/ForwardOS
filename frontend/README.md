@@ -1,29 +1,21 @@
-# ForwardOS frontend
+# ForwardOS web client
 
-This folder contains the browser app for ForwardOS, a planned progression-first habit experience. Its aim is to make personal progress fun and visible: users build habits, earn XP, and move through levels or milestones. Those features are not implemented yet; `src/App.jsx` currently renders the Vite starter page.
+This is the mobile-first React interface for ForwardOS. It uses the same-origin `/api` endpoints and keeps only the session CSRF token in memory; the authentication cookie is managed by the browser.
 
-## Start developing
+## Run
 
 ```sh
 npm install
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal. Available commands:
+Open <http://localhost:5080>. Vite proxies API requests to `http://127.0.0.1:3000`; start the backend first and configure its `backend/.env` with local MySQL settings.
+
+## Checks
 
 ```sh
-npm run build    # create a production build in dist/
-npm run preview  # serve the production build locally
-npm run lint     # run ESLint
+npm run lint
+npm run build
 ```
 
-## Source layout
-
-- `src/main.jsx` mounts the React app and imports the global stylesheet.
-- `src/App.jsx` contains the current page component.
-- `src/App.css` and `src/index.css` contain page and global styles.
-- `src/assets/` contains images and starter assets used by the page.
-- `public/` contains static files served from the site root.
-- `index.html` is the HTML entry document; `vite.config.js` configures Vite and the React plugin.
-
-The frontend does not currently call the backend or define application routes. See the [repository README](../README.md) for the overall project status.
+`src/App.jsx` owns the account and page state. Reusable screens live in `src/components/`, the API client is in `src/lib/api.js`, and shared colors and type tokens live in `src/styles/theme.css`.
