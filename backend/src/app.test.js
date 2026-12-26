@@ -4,13 +4,28 @@ import { createApp } from './app.js'
 
 function appWithMocks() {
   const createdUser = { id: 'user-1', email: 'nova@example.com', timeZone: 'UTC' }
+  let sessionRecord = null
   const models = {
     User: {
       findOne: vi.fn(async () => null),
       create: vi.fn(async ({ email, timeZone }) => ({ ...createdUser, email, timeZone })),
     },
     PlayerState: { create: vi.fn(async () => ({ userId: 'user-1' })) },
-    UserSession: { create: vi.fn(async (values) => ({ id: 'session-1', ...values })) },
+    UserSession: {
+      create: vi.fn(async (values) => (sessionRecord = { id: 'session-1', ...values })),
+      findOne: vi.fn(async () => sessionRecord),
+    },
+    Goal: {
+      create: vi.fn(async (values) => ({ id: 'goal-1', ...values })),
+      findOne: vi.fn(async ({ where }) => where.userId === 'user-1' ? { id: 'goal-1', userId: 'user-1' } : null),
+      findAll: vi.fn(async ({ where }) => [{ id: 'goal-1', userId: where.userId, title: 'Move more', skill: 'Strength' }]),
+    },
+    Habit: {
+      create: vi.fn(async (values) => ({ id: 'habit-1', ...values })),
+      findAll: vi.fn(async ({ where }) => [{ id: 'habit-1', userId: where.userId, title: 'Walk', kind: 'good' }]),
+    },
+    HabitLog: { findAll: vi.fn(async () => []) },
+    LedgerEvent: { findAll: vi.fn(async () => []) },
   }
   const sequelize = { transaction: vi.fn(async (callback) => callback({ id: 'tx-1' })) }
   return { app: createApp({ sequelize, models }), models, sequelize }
@@ -50,5 +65,29 @@ describe('HTTP app security basics', () => {
     expect(models.PlayerState.create).toHaveBeenCalledOnce()
     expect(models.UserSession.create.mock.calls[0][1]).toEqual({ transaction: { id: 'tx-1' } })
     expect(sequelize.transaction).toHaveBeenCalledOnce()
+  })
+
+  it('creates goals and good habits only under the authenticated user', async () => {
+    const { app, models } = appWithMocks()
+    const signup = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'forwardos.test')
+      .set('Origin', 'http://forwardos.test')
+      .send({ email: 'nova@example.com', password: 'forwardos-test-password' })
+    const cookie = signup.headers['set-cookie'][0].split(';')[0]
+    const headers = { Host: 'forwardos.test', Origin: 'http://forwardos.test', Cookie: cookie, 'x-csrf-token': signup.body.csrfToken }
+
+    const goalResponse = await request(app).post('/api/game/goals').set(headers).send({ title: 'Get stronger', skill: 'Strength' })
+    expect(goalResponse.status).toBe(201)
+    expect(models.Goal.create).toHaveBeenCalledWith({ userId: 'user-1', title: 'Get stronger', skill: 'Strength' })
+
+    const habitResponse = await request(app).post('/api/game/habits').set(headers).send({
+      title: 'Workout', kind: 'good', goalId: 'goal-1', weeklyTarget: 3,
+    })
+    expect(habitResponse.status).toBe(201)
+    expect(models.Goal.findOne).toHaveBeenCalledWith({ where: { id: 'goal-1', userId: 'user-1' } })
+    expect(models.Habit.create).toHaveBeenCalledWith({
+      userId: 'user-1', title: 'Workout', kind: 'good', goalId: 'goal-1', weeklyTarget: 3, weeklyLimit: null,
+    })
   })
 })

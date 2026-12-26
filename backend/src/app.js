@@ -1,5 +1,6 @@
 import express from 'express'
 import { createAuthRouter } from './auth/routes.js'
+import { createGameRouter } from './routes/game.js'
 
 function sameOrigin(request) {
   const origin = request.get('origin')
@@ -28,6 +29,14 @@ export function createApp({ sequelize, models, secureCookies = false }) {
     UserSession: models.UserSession,
     PlayerState: models.PlayerState,
     secureCookies,
+  }))
+  app.use('/api/game', createGameRouter({
+    UserSession: models.UserSession,
+    Goal: models.Goal,
+    Habit: models.Habit,
+    HabitLog: models.HabitLog,
+    PlayerState: models.PlayerState,
+    LedgerEvent: models.LedgerEvent,
   }))
 
   app.use((error, request, response, next) => {
