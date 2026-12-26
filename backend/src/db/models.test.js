@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { sequelize } from './connection.js'
-import { Habit, HabitLog, LedgerEvent, PlayerState } from './models.js'
+import { Habit, HabitLog, LedgerEvent, PlayerState, UserSession } from './models.js'
 
 afterAll(async () => {
   await sequelize.close()
@@ -29,5 +29,12 @@ describe('persistence model contracts', () => {
     expect(PlayerState.rawAttributes.totalXp.defaultValue).toBe(0)
     expect(PlayerState.rawAttributes.fuelBalance.defaultValue).toBe(0)
     expect(LedgerEvent.options.updatedAt).toBe(false)
+  })
+
+  it('stores only session token hashes and a CSRF token for each session', () => {
+    expect(UserSession.rawAttributes.tokenHash.unique).toBe(true)
+    expect(UserSession.rawAttributes.tokenHash.type.options.length).toBe(64)
+    expect(UserSession.rawAttributes.csrfToken.allowNull).toBe(false)
+    expect(UserSession.rawAttributes.expiresAt.allowNull).toBe(false)
   })
 })

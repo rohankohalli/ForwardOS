@@ -83,6 +83,18 @@ export const PlayerState = sequelize.define('PlayerState', {
   fuelBalance: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
 }, { tableName: 'player_state', timestamps: true })
 
+export const UserSession = sequelize.define('UserSession', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  tokenHash: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  csrfToken: { type: DataTypes.STRING(64), allowNull: false },
+  expiresAt: { type: DataTypes.DATE, allowNull: false },
+}, {
+  tableName: 'user_sessions',
+  updatedAt: false,
+  indexes: [{ fields: ['userId'] }, { fields: ['expiresAt'] }],
+})
+
 User.hasMany(Goal, { foreignKey: 'userId', onDelete: 'CASCADE' })
 Goal.belongsTo(User, { foreignKey: 'userId' })
 User.hasMany(Habit, { foreignKey: 'userId', onDelete: 'CASCADE' })
@@ -97,3 +109,5 @@ User.hasMany(LedgerEvent, { foreignKey: 'userId', onDelete: 'CASCADE' })
 LedgerEvent.belongsTo(User, { foreignKey: 'userId' })
 User.hasOne(PlayerState, { foreignKey: 'userId', onDelete: 'CASCADE' })
 PlayerState.belongsTo(User, { foreignKey: 'userId' })
+User.hasMany(UserSession, { foreignKey: 'userId', onDelete: 'CASCADE' })
+UserSession.belongsTo(User, { foreignKey: 'userId' })
