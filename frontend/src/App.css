@@ -1,13 +1,4 @@
 .app-shell {
-  --ink: #24324c;
-  --muted: #7c89a0;
-  --line: #e8edf3;
-  --paper: #f7f9fc;
-  --white: #ffffff;
-  --navy: #263655;
-  --coral: #fa8069;
-  --violet: #8272e8;
-  --lime: #b9d866;
   display: flex;
   min-height: 100vh;
   color: var(--ink);

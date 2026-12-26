@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light;
+  --color-ink: #24324c;
+  --color-muted: #7c89a0;
+  --color-line: #e8edf3;
+  --color-paper: #f7f9fc;
+  --color-white: #ffffff;
+  --color-navy: #263655;
+  --color-coral: #fa8069;
+  --color-violet: #8272e8;
+  --color-lime: #b9d866;
+  --color-warm-glow: #fff4ed;
+  --color-orbit-glow: #c0b6ff;
+  --font-body: 'DM Sans', 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'DM Sans', 'Segoe UI', sans-serif;
+  --radius-card: 14px;
+  --shadow-soft: 0 13px 30px #34415b20;
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --line: var(--color-line);
+  --paper: var(--color-paper);
+  --white: var(--color-white);
+  --navy: var(--color-navy);
+  --coral: var(--color-coral);
+  --violet: var(--color-violet);
+  --lime: var(--color-lime);
+}
