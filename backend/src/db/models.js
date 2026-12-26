@@ -106,6 +106,44 @@ export const UserSession = sequelize.define('UserSession', {
   indexes: [{ fields: ['userId'] }, { fields: ['expiresAt'] }],
 })
 
+export const MissionInstance = sequelize.define('MissionInstance', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  weekStart: { type: DataTypes.DATEONLY, allowNull: false },
+  missionId: { type: DataTypes.STRING(64), allowNull: false },
+  title: { type: DataTypes.STRING(120), allowNull: false },
+  description: { type: DataTypes.STRING(300), allowNull: false },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: true },
+  requiredLogs: { type: DataTypes.INTEGER, allowNull: false, validate: { min: 1, max: 7 } },
+  progress: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0, max: 7 } },
+  fuelReward: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 10 },
+  completedAt: { type: DataTypes.DATE, allowNull: true },
+}, {
+  tableName: 'mission_instances',
+  indexes: [{ unique: true, fields: ['userId', 'weekStart', 'missionId'] }],
+})
+
+export const MissionFeedback = sequelize.define('MissionFeedback', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  missionInstanceId: { type: DataTypes.UUID, allowNull: false },
+  rating: { type: DataTypes.ENUM('good', 'notForMe'), allowNull: false },
+}, {
+  tableName: 'mission_feedback',
+  indexes: [{ unique: true, fields: ['userId', 'missionInstanceId'] }],
+})
+
+export const ExpeditionProgress = sequelize.define('ExpeditionProgress', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  expeditionId: { type: DataTypes.INTEGER, allowNull: false, validate: { min: 1, max: 3 } },
+  rewardChoice: { type: DataTypes.ENUM('fuelPerMission', 'discount'), allowNull: false },
+  completedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+}, {
+  tableName: 'expedition_progress',
+  indexes: [{ unique: true, fields: ['userId', 'expeditionId'] }],
+})
+
 User.hasMany(Goal, { foreignKey: 'userId', onDelete: 'CASCADE' })
 Goal.belongsTo(User, { foreignKey: 'userId' })
 User.hasMany(Habit, { foreignKey: 'userId', onDelete: 'CASCADE' })
@@ -124,3 +162,9 @@ User.hasMany(SkillProgress, { foreignKey: 'userId', onDelete: 'CASCADE' })
 SkillProgress.belongsTo(User, { foreignKey: 'userId' })
 User.hasMany(UserSession, { foreignKey: 'userId', onDelete: 'CASCADE' })
 UserSession.belongsTo(User, { foreignKey: 'userId' })
+User.hasMany(MissionInstance, { foreignKey: 'userId', onDelete: 'CASCADE' })
+MissionInstance.belongsTo(User, { foreignKey: 'userId' })
+MissionInstance.hasOne(MissionFeedback, { foreignKey: 'missionInstanceId', onDelete: 'CASCADE' })
+MissionFeedback.belongsTo(MissionInstance, { foreignKey: 'missionInstanceId' })
+User.hasMany(ExpeditionProgress, { foreignKey: 'userId', onDelete: 'CASCADE' })
+ExpeditionProgress.belongsTo(User, { foreignKey: 'userId' })
