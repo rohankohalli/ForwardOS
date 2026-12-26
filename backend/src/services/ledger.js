@@ -1,6 +1,6 @@
 export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
   return {
-    async append(eventInput) {
+    async append(eventInput, { transaction: outerTransaction } = {}) {
       if (!['xp', 'fuel'].includes(eventInput.ledger)) {
         throw new TypeError('ledger must be xp or fuel')
       }
@@ -8,7 +8,7 @@ export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
         throw new TypeError('ledger amount must be a non-zero integer')
       }
 
-      return sequelize.transaction(async (transaction) => {
+      const write = async (transaction) => {
         const existing = await LedgerEvent.findOne({
           where: { idempotencyKey: eventInput.idempotencyKey },
           transaction,
@@ -28,7 +28,8 @@ export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
         const event = await LedgerEvent.create(eventInput, { transaction })
         await state.update({ [balanceField]: nextBalance }, { transaction })
         return { event, duplicate: false }
-      })
+      }
+      return outerTransaction ? write(outerTransaction) : sequelize.transaction(write)
     },
   }
 }

@@ -31,7 +31,9 @@ export function createApp({ sequelize, models, secureCookies = false }) {
     secureCookies,
   }))
   app.use('/api/game', createGameRouter({
+    sequelize,
     UserSession: models.UserSession,
+    User: models.User,
     Goal: models.Goal,
     Habit: models.Habit,
     HabitLog: models.HabitLog,

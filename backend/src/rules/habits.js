@@ -1,4 +1,17 @@
+import { streakAfterWeek } from './progression.js'
+
 const DAY_MS = 24 * 60 * 60 * 1000
+
+export function localDateInTimeZone(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
 
 function parseLocalDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -35,4 +48,33 @@ export function hasMetWeeklyTarget(logDates, target) {
 
   const validUniqueDates = new Set(logDates.filter((date) => parseLocalDate(date)))
   return validUniqueDates.size >= target
+}
+
+export function streakBeforeWeek(logDates, weeklyTarget, habitCreatedDate, currentWeekStart) {
+  if (!Number.isInteger(weeklyTarget) || weeklyTarget < 1 || weeklyTarget > 7) {
+    throw new RangeError('weekly target must be an integer from 1 to 7')
+  }
+  const created = parseLocalDate(habitCreatedDate)
+  const current = parseLocalDate(currentWeekStart)
+  if (!created || !current || weekStart(currentWeekStart) !== currentWeekStart) {
+    throw new TypeError('dates must be valid local dates and currentWeekStart must be Monday')
+  }
+
+  const logsByWeek = new Map()
+  for (const logDate of logDates) {
+    if (!parseLocalDate(logDate)) continue
+    const key = weekStart(logDate)
+    const dates = logsByWeek.get(key) ?? new Set()
+    dates.add(logDate)
+    logsByWeek.set(key, dates)
+  }
+
+  const firstFullWeek = new Date(Date.parse(`${weekStart(habitCreatedDate)}T00:00:00.000Z`) + 7 * DAY_MS)
+  let week = firstFullWeek.toISOString().slice(0, 10)
+  let streak = 0
+  while (week < currentWeekStart) {
+    streak = streakAfterWeek(streak, (logsByWeek.get(week)?.size ?? 0) >= weeklyTarget)
+    week = new Date(Date.parse(`${week}T00:00:00.000Z`) + 7 * DAY_MS).toISOString().slice(0, 10)
+  }
+  return streak
 }

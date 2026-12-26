@@ -1,11 +1,15 @@
 import { Router } from 'express'
+import { xpForLog, RULES_VERSION } from '../rules/progression.js'
+import { canLogHabitDate, hasMetWeeklyTarget, localDateInTimeZone, streakBeforeWeek, weekStart } from '../rules/habits.js'
+import { createLedgerService } from '../services/ledger.js'
 import { requireCsrf, requireSession } from '../auth/middleware.js'
 
 const SKILLS = new Set(['Strength', 'Focus', 'Vitality'])
 
-export function createGameRouter({ UserSession, Goal, Habit, HabitLog, PlayerState, LedgerEvent }) {
+export function createGameRouter({ sequelize, UserSession, User, Goal, Habit, HabitLog, PlayerState, LedgerEvent }) {
   const router = Router()
   const authenticated = requireSession({ UserSession })
+  const ledger = createLedgerService({ sequelize, LedgerEvent, PlayerState })
 
   router.use(authenticated)
 
@@ -73,6 +77,85 @@ export function createGameRouter({ UserSession, Goal, Habit, HabitLog, PlayerSta
         weeklyLimit,
       })
       return response.status(201).json({ habit })
+    } catch (error) {
+      return next(error)
+    }
+  })
+
+  router.post('/habits/:habitId/logs', requireCsrf, async (request, response, next) => {
+    try {
+      const habit = await Habit.findOne({ where: { id: request.params.habitId, userId: request.userId, isActive: true } })
+      if (!habit) return response.status(404).json({ error: 'Habit not found.' })
+      if (habit.kind !== 'good') {
+        return response.status(400).json({ error: 'Use the weekly review to check in on a bad habit.' })
+      }
+
+      const user = await User.findByPk(request.userId)
+      if (!user) return response.status(401).json({ error: 'Sign in to continue.' })
+      const today = localDateInTimeZone(new Date(), user.timeZone)
+      const localDate = request.body?.localDate ?? today
+      if (!canLogHabitDate(localDate, today)) {
+        return response.status(400).json({ error: 'Only today or yesterday can be logged.' })
+      }
+
+      const result = await sequelize.transaction(async (transaction) => {
+        const goodHabitDayKey = `${habit.id}:${localDate}`
+        const existing = await HabitLog.findOne({ where: { goodHabitDayKey }, transaction })
+        if (existing) return { conflict: true }
+
+        const priorLogs = await HabitLog.findAll({
+          where: { habitId: habit.id, userId: request.userId, kind: 'good' },
+          transaction,
+        })
+        const logWeek = weekStart(localDate)
+        const streak = streakBeforeWeek(
+          priorLogs.map((log) => log.localDate),
+          habit.weeklyTarget,
+          localDateInTimeZone(new Date(habit.createdAt), user.timeZone),
+          logWeek,
+        )
+
+        const log = await HabitLog.create({
+          userId: request.userId,
+          habitId: habit.id,
+          localDate,
+          loggedAt: new Date(),
+          kind: 'good',
+          idempotencyKey: `habit-log:${habit.id}:${localDate}`,
+          goodHabitDayKey,
+        }, { transaction })
+
+        const xpAmount = xpForLog(streak)
+        await ledger.append({
+          userId: request.userId,
+          ledger: 'xp',
+          amount: xpAmount,
+          rulesVersion: RULES_VERSION,
+          idempotencyKey: `${log.id}:xp`,
+          referenceType: 'habitLog',
+          referenceId: log.id,
+        }, { transaction })
+
+        const currentWeekDates = priorLogs
+          .map((item) => item.localDate)
+          .filter((date) => weekStart(date) === logWeek)
+        const meetsTarget = hasMetWeeklyTarget([...currentWeekDates, localDate], habit.weeklyTarget)
+        if (meetsTarget) {
+          await ledger.append({
+            userId: request.userId,
+            ledger: 'fuel',
+            amount: 10,
+            rulesVersion: RULES_VERSION,
+            idempotencyKey: `habit-week:${habit.id}:${logWeek}:fuel`,
+            referenceType: 'habitWeek',
+            referenceId: log.id,
+          }, { transaction })
+        }
+        return { conflict: false, log, xpAwarded: xpAmount, targetReached: meetsTarget }
+      })
+
+      if (result.conflict) return response.status(409).json({ error: 'This habit is already logged for that date.' })
+      return response.status(201).json(result)
     } catch (error) {
       return next(error)
     }

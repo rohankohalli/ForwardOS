@@ -8,9 +8,13 @@ function appWithMocks() {
   const models = {
     User: {
       findOne: vi.fn(async () => null),
+      findByPk: vi.fn(async () => ({ id: 'user-1', email: 'nova@example.com', timeZone: 'UTC' })),
       create: vi.fn(async ({ email, timeZone }) => ({ ...createdUser, email, timeZone })),
     },
-    PlayerState: { create: vi.fn(async () => ({ userId: 'user-1' })) },
+    PlayerState: {
+      create: vi.fn(async () => ({ userId: 'user-1' })),
+      findByPk: vi.fn(async () => ({ totalXp: 0, fuelBalance: 0, update: vi.fn(async () => {}) })),
+    },
     UserSession: {
       create: vi.fn(async (values) => (sessionRecord = { id: 'session-1', ...values })),
       findOne: vi.fn(async () => sessionRecord),
@@ -22,12 +26,21 @@ function appWithMocks() {
     },
     Habit: {
       create: vi.fn(async (values) => ({ id: 'habit-1', ...values })),
+      findOne: vi.fn(async () => ({ id: 'habit-1', userId: 'user-1', kind: 'good', weeklyTarget: 1, createdAt: '2026-12-01T00:00:00.000Z' })),
       findAll: vi.fn(async ({ where }) => [{ id: 'habit-1', userId: where.userId, title: 'Walk', kind: 'good' }]),
     },
-    HabitLog: { findAll: vi.fn(async () => []) },
-    LedgerEvent: { findAll: vi.fn(async () => []) },
+    HabitLog: {
+      findOne: vi.fn(async () => null),
+      findAll: vi.fn(async () => []),
+      create: vi.fn(async (values) => ({ id: 'log-1', ...values })),
+    },
+    LedgerEvent: {
+      findOne: vi.fn(async () => null),
+      findAll: vi.fn(async () => []),
+      create: vi.fn(async (values) => ({ id: `event-${values.ledger}`, ...values })),
+    },
   }
-  const sequelize = { transaction: vi.fn(async (callback) => callback({ id: 'tx-1' })) }
+  const sequelize = { transaction: vi.fn(async (callback) => callback({ id: 'tx-1', LOCK: { UPDATE: 'UPDATE' } })) }
   return { app: createApp({ sequelize, models }), models, sequelize }
 }
 
@@ -63,7 +76,7 @@ describe('HTTP app security basics', () => {
     expect(response.headers['set-cookie'][0]).toContain('SameSite=Lax')
     expect(models.User.create.mock.calls[0][0].passwordHash).not.toBe('forwardos-test-password')
     expect(models.PlayerState.create).toHaveBeenCalledOnce()
-    expect(models.UserSession.create.mock.calls[0][1]).toEqual({ transaction: { id: 'tx-1' } })
+    expect(models.UserSession.create.mock.calls[0][1].transaction.id).toBe('tx-1')
     expect(sequelize.transaction).toHaveBeenCalledOnce()
   })
 
@@ -89,5 +102,27 @@ describe('HTTP app security basics', () => {
     expect(models.Habit.create).toHaveBeenCalledWith({
       userId: 'user-1', title: 'Workout', kind: 'good', goalId: 'goal-1', weeklyTarget: 3, weeklyLimit: null,
     })
+  })
+
+  it('logs a good habit and awards XP plus weekly fuel transactionally', async () => {
+    const { app, models, sequelize } = appWithMocks()
+    const signup = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'forwardos.test')
+      .set('Origin', 'http://forwardos.test')
+      .send({ email: 'nova@example.com', password: 'forwardos-test-password' })
+    const cookie = signup.headers['set-cookie'][0].split(';')[0]
+    const today = new Date().toISOString().slice(0, 10)
+    const response = await request(app)
+      .post('/api/game/habits/habit-1/logs')
+      .set({ Host: 'forwardos.test', Origin: 'http://forwardos.test', Cookie: cookie, 'x-csrf-token': signup.body.csrfToken })
+      .send({ localDate: today })
+
+    expect(response.status).toBe(201)
+    expect(response.body.xpAwarded).toBe(20)
+    expect(response.body.targetReached).toBe(true)
+    expect(models.HabitLog.create).toHaveBeenCalledOnce()
+    expect(models.LedgerEvent.create).toHaveBeenCalledTimes(2)
+    expect(sequelize.transaction).toHaveBeenCalledTimes(2)
   })
 })
