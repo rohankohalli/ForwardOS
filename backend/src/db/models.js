@@ -1,0 +1,99 @@
+import { DataTypes } from 'sequelize'
+import { sequelize } from './connection.js'
+
+export const User = sequelize.define('User', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  email: { type: DataTypes.STRING(254), allowNull: false, unique: true },
+  passwordHash: { type: DataTypes.STRING(255), allowNull: false },
+  timeZone: { type: DataTypes.STRING(64), allowNull: false, defaultValue: 'UTC' },
+}, { tableName: 'users' })
+
+export const Goal = sequelize.define('Goal', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  title: { type: DataTypes.STRING(100), allowNull: false },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: false },
+}, {
+  tableName: 'goals',
+  indexes: [{ fields: ['userId'] }],
+})
+
+export const Habit = sequelize.define('Habit', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  goalId: { type: DataTypes.UUID, allowNull: true },
+  title: { type: DataTypes.STRING(100), allowNull: false },
+  kind: { type: DataTypes.ENUM('good', 'bad'), allowNull: false },
+  weeklyTarget: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: { min: 1, max: 7 },
+  },
+  weeklyLimit: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: { min: 0, max: 7 },
+  },
+  isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+}, {
+  tableName: 'habits',
+  indexes: [{ fields: ['userId'] }, { fields: ['goalId'] }],
+  validate: {
+    goodHabitNeedsGoal() {
+      if (this.kind === 'good' && !this.goalId) throw new Error('Good habits must belong to a goal')
+      if (this.kind === 'good' && !this.weeklyTarget) throw new Error('Good habits need a weekly target')
+      if (this.kind === 'bad' && this.weeklyLimit == null) throw new Error('Bad habits need a weekly limit')
+    },
+  },
+})
+
+export const HabitLog = sequelize.define('HabitLog', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  habitId: { type: DataTypes.UUID, allowNull: false },
+  localDate: { type: DataTypes.DATEONLY, allowNull: false },
+  loggedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+  kind: { type: DataTypes.ENUM('good', 'badOccurrence', 'badWeekReview'), allowNull: false },
+  idempotencyKey: { type: DataTypes.STRING(120), allowNull: false, unique: true },
+  goodHabitDayKey: { type: DataTypes.STRING(120), allowNull: true, unique: true },
+}, {
+  tableName: 'habit_logs',
+  indexes: [{ fields: ['userId', 'localDate'] }, { fields: ['habitId', 'localDate'] }],
+})
+
+export const LedgerEvent = sequelize.define('LedgerEvent', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  ledger: { type: DataTypes.ENUM('xp', 'fuel'), allowNull: false },
+  amount: { type: DataTypes.INTEGER, allowNull: false },
+  rulesVersion: { type: DataTypes.INTEGER, allowNull: false },
+  idempotencyKey: { type: DataTypes.STRING(160), allowNull: false, unique: true },
+  referenceType: { type: DataTypes.STRING(32), allowNull: false },
+  referenceId: { type: DataTypes.UUID, allowNull: false },
+  reversesEventId: { type: DataTypes.UUID, allowNull: true, unique: true },
+}, {
+  tableName: 'ledger_events',
+  updatedAt: false,
+  indexes: [{ fields: ['userId', 'ledger', 'createdAt'] }, { fields: ['referenceType', 'referenceId'] }],
+})
+
+export const PlayerState = sequelize.define('PlayerState', {
+  userId: { type: DataTypes.UUID, primaryKey: true },
+  totalXp: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
+  fuelBalance: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
+}, { tableName: 'player_state', timestamps: true })
+
+User.hasMany(Goal, { foreignKey: 'userId', onDelete: 'CASCADE' })
+Goal.belongsTo(User, { foreignKey: 'userId' })
+User.hasMany(Habit, { foreignKey: 'userId', onDelete: 'CASCADE' })
+Habit.belongsTo(User, { foreignKey: 'userId' })
+Goal.hasMany(Habit, { foreignKey: 'goalId', onDelete: 'RESTRICT' })
+Habit.belongsTo(Goal, { foreignKey: 'goalId' })
+User.hasMany(HabitLog, { foreignKey: 'userId', onDelete: 'CASCADE' })
+HabitLog.belongsTo(User, { foreignKey: 'userId' })
+Habit.hasMany(HabitLog, { foreignKey: 'habitId', onDelete: 'RESTRICT' })
+HabitLog.belongsTo(Habit, { foreignKey: 'habitId' })
+User.hasMany(LedgerEvent, { foreignKey: 'userId', onDelete: 'CASCADE' })
+LedgerEvent.belongsTo(User, { foreignKey: 'userId' })
+User.hasOne(PlayerState, { foreignKey: 'userId', onDelete: 'CASCADE' })
+PlayerState.belongsTo(User, { foreignKey: 'userId' })
