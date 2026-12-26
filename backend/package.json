@@ -4,12 +4,20 @@
   "description": "",
   "main": "src/index.js",
   "scripts": {
-    "test": "node --watch --env-file=.env src/index.js"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
     "express": "^5.2.1",
-    "mysql2": "^3.20.0"
+    "mysql2": "^3.20.0",
+    "sequelize": "^6.37.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }
