@@ -1,0 +1,34 @@
+export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
+  return {
+    async append(eventInput) {
+      if (!['xp', 'fuel'].includes(eventInput.ledger)) {
+        throw new TypeError('ledger must be xp or fuel')
+      }
+      if (!Number.isInteger(eventInput.amount) || eventInput.amount === 0) {
+        throw new TypeError('ledger amount must be a non-zero integer')
+      }
+
+      return sequelize.transaction(async (transaction) => {
+        const existing = await LedgerEvent.findOne({
+          where: { idempotencyKey: eventInput.idempotencyKey },
+          transaction,
+        })
+        if (existing) return { event: existing, duplicate: true }
+
+        const state = await PlayerState.findByPk(eventInput.userId, {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        })
+        if (!state) throw new Error('Player state not found')
+
+        const balanceField = eventInput.ledger === 'xp' ? 'totalXp' : 'fuelBalance'
+        const nextBalance = state[balanceField] + eventInput.amount
+        if (nextBalance < 0) throw new RangeError(`${eventInput.ledger} balance cannot be negative`)
+
+        const event = await LedgerEvent.create(eventInput, { transaction })
+        await state.update({ [balanceField]: nextBalance }, { transaction })
+        return { event, duplicate: false }
+      })
+    },
+  }
+}
