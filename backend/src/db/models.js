@@ -66,6 +66,7 @@ export const LedgerEvent = sequelize.define('LedgerEvent', {
   userId: { type: DataTypes.UUID, allowNull: false },
   ledger: { type: DataTypes.ENUM('xp', 'fuel'), allowNull: false },
   amount: { type: DataTypes.INTEGER, allowNull: false },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: true },
   rulesVersion: { type: DataTypes.INTEGER, allowNull: false },
   idempotencyKey: { type: DataTypes.STRING(160), allowNull: false, unique: true },
   referenceType: { type: DataTypes.STRING(32), allowNull: false },
@@ -82,6 +83,16 @@ export const PlayerState = sequelize.define('PlayerState', {
   totalXp: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
   fuelBalance: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
 }, { tableName: 'player_state', timestamps: true })
+
+export const SkillProgress = sequelize.define('SkillProgress', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: false },
+  xp: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
+}, {
+  tableName: 'skill_progress',
+  indexes: [{ unique: true, fields: ['userId', 'skill'] }],
+})
 
 export const UserSession = sequelize.define('UserSession', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -109,5 +120,7 @@ User.hasMany(LedgerEvent, { foreignKey: 'userId', onDelete: 'CASCADE' })
 LedgerEvent.belongsTo(User, { foreignKey: 'userId' })
 User.hasOne(PlayerState, { foreignKey: 'userId', onDelete: 'CASCADE' })
 PlayerState.belongsTo(User, { foreignKey: 'userId' })
+User.hasMany(SkillProgress, { foreignKey: 'userId', onDelete: 'CASCADE' })
+SkillProgress.belongsTo(User, { foreignKey: 'userId' })
 User.hasMany(UserSession, { foreignKey: 'userId', onDelete: 'CASCADE' })
 UserSession.belongsTo(User, { foreignKey: 'userId' })

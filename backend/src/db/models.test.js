@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { sequelize } from './connection.js'
-import { Habit, HabitLog, LedgerEvent, PlayerState, UserSession } from './models.js'
+import { Habit, HabitLog, LedgerEvent, PlayerState, SkillProgress, UserSession } from './models.js'
 
 afterAll(async () => {
   await sequelize.close()
@@ -29,6 +29,12 @@ describe('persistence model contracts', () => {
     expect(PlayerState.rawAttributes.totalXp.defaultValue).toBe(0)
     expect(PlayerState.rawAttributes.fuelBalance.defaultValue).toBe(0)
     expect(LedgerEvent.options.updatedAt).toBe(false)
+  })
+
+  it('stores one XP balance per user and skill', () => {
+    expect(SkillProgress.rawAttributes.xp.defaultValue).toBe(0)
+    expect(SkillProgress.options.indexes).toContainEqual(expect.objectContaining({ unique: true, fields: ['userId', 'skill'] }))
+    expect(LedgerEvent.rawAttributes.skill.allowNull).toBe(true)
   })
 
   it('stores only session token hashes and a CSRF token for each session', () => {

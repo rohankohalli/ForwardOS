@@ -6,23 +6,24 @@ import { requireCsrf, requireSession } from '../auth/middleware.js'
 
 const SKILLS = new Set(['Strength', 'Focus', 'Vitality'])
 
-export function createGameRouter({ sequelize, UserSession, User, Goal, Habit, HabitLog, PlayerState, LedgerEvent }) {
+export function createGameRouter({ sequelize, UserSession, User, Goal, Habit, HabitLog, PlayerState, LedgerEvent, SkillProgress }) {
   const router = Router()
   const authenticated = requireSession({ UserSession })
-  const ledger = createLedgerService({ sequelize, LedgerEvent, PlayerState })
+  const ledger = createLedgerService({ sequelize, LedgerEvent, PlayerState, SkillProgress })
 
   router.use(authenticated)
 
   router.get('/state', async (request, response, next) => {
     try {
-      const [goals, habits, recentLogs, playerState, ledger] = await Promise.all([
+      const [goals, habits, recentLogs, playerState, skills, ledger] = await Promise.all([
         Goal.findAll({ where: { userId: request.userId }, order: [['createdAt', 'ASC']] }),
         Habit.findAll({ where: { userId: request.userId, isActive: true }, order: [['createdAt', 'ASC']] }),
         HabitLog.findAll({ where: { userId: request.userId }, order: [['loggedAt', 'DESC']], limit: 30 }),
         PlayerState.findByPk(request.userId),
+        SkillProgress.findAll({ where: { userId: request.userId } }),
         LedgerEvent.findAll({ where: { userId: request.userId }, order: [['createdAt', 'DESC']], limit: 50 }),
       ])
-      return response.json({ goals, habits, recentLogs, playerState, ledger })
+      return response.json({ goals, habits, recentLogs, playerState, skills, ledger })
     } catch (error) {
       return next(error)
     }
@@ -89,6 +90,8 @@ export function createGameRouter({ sequelize, UserSession, User, Goal, Habit, Ha
       if (habit.kind !== 'good') {
         return response.status(400).json({ error: 'Use the weekly review to check in on a bad habit.' })
       }
+      const goal = await Goal.findOne({ where: { id: habit.goalId, userId: request.userId } })
+      if (!goal) return response.status(404).json({ error: 'Goal not found.' })
 
       const user = await User.findByPk(request.userId)
       if (!user) return response.status(401).json({ error: 'Sign in to continue.' })
@@ -131,6 +134,7 @@ export function createGameRouter({ sequelize, UserSession, User, Goal, Habit, Ha
           ledger: 'xp',
           amount: xpAmount,
           rulesVersion: RULES_VERSION,
+          skill: goal.skill,
           idempotencyKey: `${log.id}:xp`,
           referenceType: 'habitLog',
           referenceId: log.id,

@@ -13,7 +13,7 @@ function validTimeZone(timeZone) {
   }
 }
 
-export function createAuthRouter({ sequelize, User, UserSession, PlayerState, secureCookies = false }) {
+export function createAuthRouter({ sequelize, User, UserSession, PlayerState, SkillProgress, secureCookies = false }) {
   const router = Router()
 
   router.post('/signup', async (request, response, next) => {
@@ -38,6 +38,7 @@ export function createAuthRouter({ sequelize, User, UserSession, PlayerState, se
       const result = await sequelize.transaction(async (transaction) => {
         const user = await User.create({ email, passwordHash, timeZone }, { transaction })
         await PlayerState.create({ userId: user.id }, { transaction })
+        await SkillProgress.bulkCreate(['Strength', 'Focus', 'Vitality'].map((skill) => ({ userId: user.id, skill })), { transaction })
         const session = await createSession({ UserSession, userId: user.id, transaction })
         return { user, session }
       })

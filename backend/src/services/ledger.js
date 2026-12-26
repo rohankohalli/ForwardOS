@@ -1,4 +1,4 @@
-export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
+export function createLedgerService({ sequelize, LedgerEvent, PlayerState, SkillProgress }) {
   return {
     async append(eventInput, { transaction: outerTransaction } = {}) {
       if (!['xp', 'fuel'].includes(eventInput.ledger)) {
@@ -27,6 +27,15 @@ export function createLedgerService({ sequelize, LedgerEvent, PlayerState }) {
 
         const event = await LedgerEvent.create(eventInput, { transaction })
         await state.update({ [balanceField]: nextBalance }, { transaction })
+        if (eventInput.ledger === 'xp' && eventInput.skill) {
+          const skillProgress = await SkillProgress.findOne({
+            where: { userId: eventInput.userId, skill: eventInput.skill },
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+          })
+          if (!skillProgress) throw new Error('Skill progress not found')
+          await skillProgress.update({ xp: skillProgress.xp + eventInput.amount }, { transaction })
+        }
         return { event, duplicate: false }
       }
       return outerTransaction ? write(outerTransaction) : sequelize.transaction(write)

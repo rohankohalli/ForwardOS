@@ -28,6 +28,7 @@ export function createApp({ sequelize, models, secureCookies = false }) {
     User: models.User,
     UserSession: models.UserSession,
     PlayerState: models.PlayerState,
+    SkillProgress: models.SkillProgress,
     secureCookies,
   }))
   app.use('/api/game', createGameRouter({
@@ -39,6 +40,7 @@ export function createApp({ sequelize, models, secureCookies = false }) {
     HabitLog: models.HabitLog,
     PlayerState: models.PlayerState,
     LedgerEvent: models.LedgerEvent,
+    SkillProgress: models.SkillProgress,
   }))
 
   app.use((error, request, response, next) => {

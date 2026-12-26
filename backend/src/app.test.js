@@ -15,18 +15,23 @@ function appWithMocks() {
       create: vi.fn(async () => ({ userId: 'user-1' })),
       findByPk: vi.fn(async () => ({ totalXp: 0, fuelBalance: 0, update: vi.fn(async () => {}) })),
     },
+    SkillProgress: {
+      bulkCreate: vi.fn(async () => []),
+      findAll: vi.fn(async () => []),
+      findOne: vi.fn(async () => ({ xp: 0, update: vi.fn(async () => {}) })),
+    },
     UserSession: {
       create: vi.fn(async (values) => (sessionRecord = { id: 'session-1', ...values })),
       findOne: vi.fn(async () => sessionRecord),
     },
     Goal: {
       create: vi.fn(async (values) => ({ id: 'goal-1', ...values })),
-      findOne: vi.fn(async ({ where }) => where.userId === 'user-1' ? { id: 'goal-1', userId: 'user-1' } : null),
+      findOne: vi.fn(async ({ where }) => where.userId === 'user-1' ? { id: 'goal-1', userId: 'user-1', skill: 'Strength' } : null),
       findAll: vi.fn(async ({ where }) => [{ id: 'goal-1', userId: where.userId, title: 'Move more', skill: 'Strength' }]),
     },
     Habit: {
       create: vi.fn(async (values) => ({ id: 'habit-1', ...values })),
-      findOne: vi.fn(async () => ({ id: 'habit-1', userId: 'user-1', kind: 'good', weeklyTarget: 1, createdAt: '2026-12-01T00:00:00.000Z' })),
+      findOne: vi.fn(async () => ({ id: 'habit-1', userId: 'user-1', goalId: 'goal-1', kind: 'good', weeklyTarget: 1, createdAt: '2026-12-01T00:00:00.000Z' })),
       findAll: vi.fn(async ({ where }) => [{ id: 'habit-1', userId: where.userId, title: 'Walk', kind: 'good' }]),
     },
     HabitLog: {
@@ -76,6 +81,7 @@ describe('HTTP app security basics', () => {
     expect(response.headers['set-cookie'][0]).toContain('SameSite=Lax')
     expect(models.User.create.mock.calls[0][0].passwordHash).not.toBe('forwardos-test-password')
     expect(models.PlayerState.create).toHaveBeenCalledOnce()
+    expect(models.SkillProgress.bulkCreate).toHaveBeenCalledOnce()
     expect(models.UserSession.create.mock.calls[0][1].transaction.id).toBe('tx-1')
     expect(sequelize.transaction).toHaveBeenCalledOnce()
   })
@@ -123,6 +129,7 @@ describe('HTTP app security basics', () => {
     expect(response.body.targetReached).toBe(true)
     expect(models.HabitLog.create).toHaveBeenCalledOnce()
     expect(models.LedgerEvent.create).toHaveBeenCalledTimes(2)
+    expect(models.SkillProgress.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', skill: 'Strength' } }))
     expect(sequelize.transaction).toHaveBeenCalledTimes(2)
   })
 })
