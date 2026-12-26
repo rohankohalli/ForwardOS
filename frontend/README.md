@@ -1,16 +1,29 @@
-# React + Vite
+# ForwardOS frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This folder contains the browser app for ForwardOS, a planned progression-first habit experience. Its aim is to make personal progress fun and visible: users build habits, earn XP, and move through levels or milestones. Those features are not implemented yet; `src/App.jsx` currently renders the Vite starter page.
 
-Currently, two official plugins are available:
+## Start developing
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+```
 
-## React Compiler
+Vite prints the local development URL in the terminal. Available commands:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```sh
+npm run build    # create a production build in dist/
+npm run preview  # serve the production build locally
+npm run lint     # run ESLint
+```
 
-## Expanding the ESLint configuration
+## Source layout
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- `src/main.jsx` mounts the React app and imports the global stylesheet.
+- `src/App.jsx` contains the current page component.
+- `src/App.css` and `src/index.css` contain page and global styles.
+- `src/assets/` contains images and starter assets used by the page.
+- `public/` contains static files served from the site root.
+- `index.html` is the HTML entry document; `vite.config.js` configures Vite and the React plugin.
+
+The frontend does not currently call the backend or define application routes. See the [repository README](../README.md) for the overall project status.
