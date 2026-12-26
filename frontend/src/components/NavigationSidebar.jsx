@@ -1,11 +1,11 @@
 const navItems = [
-  { icon: '⌂', label: 'Bridge', active: true },
-  { icon: '✦', label: 'Missions' },
-  { icon: '◈', label: 'Skills' },
-  { icon: '▤', label: 'Logbook' },
+  { icon: '⌂', label: 'Bridge', href: '#bridge' },
+  { icon: '✦', label: 'Missions', href: '#missions' },
+  { icon: '◈', label: 'Skills', href: '#skills' },
+  { icon: '▤', label: 'Logbook', href: '#logbook' },
 ]
 
-export default function NavigationSidebar() {
+export default function NavigationSidebar({ activeSection = 'bridge', onNavigate }) {
   return (
     <aside className="sidebar" aria-label="Main navigation">
       <a className="brand" href="#top" aria-label="ForwardOS home">
@@ -25,7 +25,7 @@ export default function NavigationSidebar() {
       <nav className="nav-list">
         <p className="eyebrow nav-label">YOUR UNIVERSE</p>
         {navItems.map((item) => (
-          <a className={`nav-item ${item.active ? 'active' : ''}`} href={`#${item.label.toLowerCase()}`} key={item.label}>
+          <a className={`nav-item ${activeSection === item.label.toLowerCase() ? 'active' : ''}`} href={item.href} key={item.label} onClick={(event) => onNavigate?.(event, item.label.toLowerCase())}>
             <span className="nav-icon">{item.icon}</span>{item.label}
             {item.label === 'Missions' && <span className="nav-count">1</span>}
           </a>

@@ -144,6 +144,18 @@ h1 em, .mission-content h2 em { color: #8170e4; font-style: normal; }
 .skill-card .progress-track span.lime { background: var(--lime); }
 .skill-main p { margin-top: 6px; color: #a0a9b7; font-size: 7px; }
 .skill-chevron { color: #b7bfcc; font-size: 11px; align-self: flex-start; }
+.weekly-activity { margin-top: 26px; padding: 18px 20px 16px; border: 1px solid #e9edf4; border-radius: 15px; background: linear-gradient(120deg, #fff, #fbfaff); scroll-margin-top: 18px; }
+.activity-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.activity-heading h2 { margin: 5px 0 0; color: #293752; font-size: 15px; letter-spacing: -.3px; }
+.activity-total { color: #8994a6; font-size: 9px; }
+.activity-total b { color: #786bd3; font-size: 16px; margin-right: 3px; }
+.activity-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 470px; margin: 16px auto 10px; }
+.activity-day { display: grid; justify-items: center; gap: 5px; color: #9aa5b5; font-size: 8px; font-weight: 750; }
+.activity-day i { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid #e9edf4; border-radius: 10px; color: #c4cad4; background: #fff; font-style: normal; }
+.activity-day.complete i { color: #fff; border-color: #9b8be7; background: linear-gradient(145deg, #ab9bed, #7b6bd7); box-shadow: 0 4px 10px #8b7ce733; }
+.activity-day.today { color: #7063ce; }
+.activity-day.today i { border: 1px dashed #a99df0; background: #f6f4ff; color: #8879dc; }
+.activity-note { color: #98a2b3; text-align: center; font-size: 9px; }
 .bottom-note { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 26px 0 5px; color: #a0aabd; font-size: 7px; font-weight: 800; letter-spacing: 1.2px; }
 .bottom-note span { color: #e9a36f; font-size: 11px; }
 
@@ -199,4 +211,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a69afb; outline-offs
   .skill-grid { gap: 7px; }
   .skill-card { padding: 11px; }
   .bottom-note { font-size: 6px; letter-spacing: .8px; padding-top: 21px; }
+  .weekly-activity { padding: 14px 12px; }
+  .activity-days { gap: 4px; }
+  .activity-day i { width: 28px; height: 28px; }
 }
