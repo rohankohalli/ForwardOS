@@ -1,17 +1,12 @@
 import { useState } from 'react'
+import NavigationSidebar from './components/NavigationSidebar.jsx'
+import SkillCard from './components/SkillCard.jsx'
 import './App.css'
 
 const initialHabits = [
   { id: 'move', name: 'Move your body', detail: 'Strength · 3 / 4 this week', skill: 'Strength', progress: 75, icon: '↗', color: 'coral' },
   { id: 'read', name: 'Read for 20 minutes', detail: 'Focus · 2 / 3 this week', skill: 'Focus', progress: 67, icon: '◉', color: 'violet' },
   { id: 'sleep', name: 'Wind down by 11', detail: 'Vitality · 4 / 5 this week', skill: 'Vitality', progress: 80, icon: '☾', color: 'lime' },
-]
-
-const navItems = [
-  { icon: '⌂', label: 'Bridge', active: true },
-  { icon: '✦', label: 'Missions' },
-  { icon: '◈', label: 'Skills' },
-  { icon: '▤', label: 'Logbook' },
 ]
 
 function App() {
@@ -25,36 +20,7 @@ function App() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar" aria-label="Main navigation">
-        <a className="brand" href="#top" aria-label="ForwardOS home">
-          <span className="brand-mark">F<span>✦</span></span>
-          <span className="brand-name">forward<span>os</span></span>
-        </a>
-
-        <div className="pilot-card">
-          <div className="pilot-avatar" aria-hidden="true"><span>✦</span></div>
-          <div>
-            <p className="eyebrow">YOUR PILOT</p>
-            <strong>Cadet Nova</strong>
-            <span className="rank">LEVEL 04 <i /> ORBITAL TRAINEE</span>
-          </div>
-        </div>
-
-        <nav className="nav-list">
-          <p className="eyebrow nav-label">YOUR UNIVERSE</p>
-          {navItems.map((item) => (
-            <a className={`nav-item ${item.active ? 'active' : ''}`} href={`#${item.label.toLowerCase()}`} key={item.label}>
-              <span className="nav-icon">{item.icon}</span>{item.label}
-              {item.label === 'Missions' && <span className="nav-count">1</span>}
-            </a>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="fuel-pill"><span>◉</span><div><b>34</b><small>FUEL CELLS</small></div><span className="fuel-plus">+</span></div>
-          <button className="profile-button"><span className="profile-dot">N</span><span>Nova's profile</span><span className="more">···</span></button>
-        </div>
-      </aside>
+      <NavigationSidebar />
 
       <section className="main-panel" id="top">
         <header className="topbar">
@@ -123,10 +89,6 @@ function App() {
       </section>
     </main>
   )
-}
-
-function SkillCard({ name, icon, level, progress, color, total }) {
-  return <article className="skill-card"><div className={`skill-icon ${color}`}>{icon}</div><div className="skill-main"><div className="skill-title"><h3>{name}</h3><span>LVL {level}</span></div><div className="progress-track"><span className={color} style={{ width: `${progress}%` }} /></div><p>{total}</p></div><span className="skill-chevron">↗</span></article>
 }
 
 export default App
