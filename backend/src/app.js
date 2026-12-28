@@ -42,9 +42,6 @@ export function createApp({ sequelize, models, secureCookies = false, allowedOri
     PlayerState: models.PlayerState,
     LedgerEvent: models.LedgerEvent,
     SkillProgress: models.SkillProgress,
-    MissionInstance: models.MissionInstance,
-    MissionFeedback: models.MissionFeedback,
-    ExpeditionProgress: models.ExpeditionProgress,
   }))
 
   app.use((error, request, response, next) => {

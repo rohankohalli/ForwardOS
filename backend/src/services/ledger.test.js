@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLedgerService } from './ledger.js'
 
-function setup({ stateValues = { totalXp: 40, fuelBalance: 12 }, existing = null } = {}) {
+function setup({ stateValues = { totalXp: 40 }, existing = null } = {}) {
   const transaction = { LOCK: { UPDATE: 'UPDATE' } }
   const state = {
     ...stateValues,
@@ -48,10 +48,10 @@ describe('ledger writes', () => {
     expect(context.state.update).not.toHaveBeenCalled()
   })
 
-  it('refuses fuel spending below zero without writing either record', async () => {
-    const context = setup({ stateValues: { totalXp: 40, fuelBalance: 3 } })
-    await expect(context.service.append({ ...baseEvent, ledger: 'fuel', amount: -5 }))
-      .rejects.toThrow('fuel balance cannot be negative')
+  it('refuses an XP reversal below zero without writing either record', async () => {
+    const context = setup({ stateValues: { totalXp: 3 } })
+    await expect(context.service.append({ ...baseEvent, amount: -5 }))
+      .rejects.toThrow('xp balance cannot be negative')
 
     expect(context.LedgerEvent.create).not.toHaveBeenCalled()
     expect(context.state.update).not.toHaveBeenCalled()

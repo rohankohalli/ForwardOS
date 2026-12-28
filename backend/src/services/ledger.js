@@ -1,8 +1,8 @@
 export function createLedgerService({ sequelize, LedgerEvent, PlayerState, SkillProgress }) {
   return {
     async append(eventInput, { transaction: outerTransaction } = {}) {
-      if (!['xp', 'fuel'].includes(eventInput.ledger)) {
-        throw new TypeError('ledger must be xp or fuel')
+      if (eventInput.ledger !== 'xp') {
+        throw new TypeError('ledger must be xp')
       }
       if (!Number.isInteger(eventInput.amount) || eventInput.amount === 0) {
         throw new TypeError('ledger amount must be a non-zero integer')
@@ -21,13 +21,12 @@ export function createLedgerService({ sequelize, LedgerEvent, PlayerState, Skill
         })
         if (!state) throw new Error('Player state not found')
 
-        const balanceField = eventInput.ledger === 'xp' ? 'totalXp' : 'fuelBalance'
-        const nextBalance = state[balanceField] + eventInput.amount
-        if (nextBalance < 0) throw new RangeError(`${eventInput.ledger} balance cannot be negative`)
+        const nextBalance = state.totalXp + eventInput.amount
+        if (nextBalance < 0) throw new RangeError('xp balance cannot be negative')
 
         const event = await LedgerEvent.create(eventInput, { transaction })
-        await state.update({ [balanceField]: nextBalance }, { transaction })
-        if (eventInput.ledger === 'xp' && eventInput.skill) {
+        await state.update({ totalXp: nextBalance }, { transaction })
+        if (eventInput.skill) {
           const skillProgress = await SkillProgress.findOne({
             where: { userId: eventInput.userId, skill: eventInput.skill },
             transaction,

@@ -13,7 +13,7 @@ function appWithMocks() {
     },
     PlayerState: {
       create: vi.fn(async () => ({ userId: 'user-1' })),
-      findByPk: vi.fn(async () => ({ totalXp: 0, fuelBalance: 0, update: vi.fn(async () => {}) })),
+      findByPk: vi.fn(async () => ({ totalXp: 0, update: vi.fn(async () => {}) })),
     },
     SkillProgress: {
       bulkCreate: vi.fn(async () => []),
@@ -110,7 +110,7 @@ describe('HTTP app security basics', () => {
     })
   })
 
-  it('logs a good habit and awards XP plus weekly fuel transactionally', async () => {
+  it('logs a good habit and awards XP to the character and skill transactionally', async () => {
     const { app, models, sequelize } = appWithMocks()
     const signup = await request(app)
       .post('/api/auth/signup')
@@ -126,9 +126,8 @@ describe('HTTP app security basics', () => {
 
     expect(response.status).toBe(201)
     expect(response.body.xpAwarded).toBe(20)
-    expect(response.body.targetReached).toBe(true)
     expect(models.HabitLog.create).toHaveBeenCalledOnce()
-    expect(models.LedgerEvent.create).toHaveBeenCalledTimes(2)
+    expect(models.LedgerEvent.create).toHaveBeenCalledOnce()
     expect(models.SkillProgress.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', skill: 'Strength' } }))
     expect(sequelize.transaction).toHaveBeenCalledTimes(2)
   })
