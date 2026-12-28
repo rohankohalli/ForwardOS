@@ -8,3 +8,7 @@
 
 # Local-only assets
 *.local
+
+# Generated browser-test output
+/backend/test-results/
+/backend/playwright-report/

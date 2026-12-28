@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('pilot creates an account, sets a goal and habit, logs progress, and sees it after reload', async ({ page }) => {
   let signedIn = false
   const user = { id: 'pilot-1', email: 'nova@example.test', timeZone: 'UTC' }
-  const state = { goals: [], habits: [], recentLogs: [], playerState: { totalXp: 0, fuelBalance: 0 }, skills: ['Strength', 'Focus', 'Vitality'].map((skill) => ({ skill, xp: 0 })), ledger: [], missions: [], expeditions: [] }
+  const state = { goals: [], habits: [], recentLogs: [], playerState: { totalXp: 0 }, skills: ['Strength', 'Focus', 'Vitality'].map((skill) => ({ skill, xp: 0 })), ledger: [] }
 
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url())
@@ -26,7 +26,7 @@ test('pilot creates an account, sets a goal and habit, logs progress, and sees i
       status = 201
       payload = { goal }
     } else if (pathname === '/api/game/habits' && method === 'POST') {
-      const habit = { id: 'habit-1', userId: user.id, goalId: body.goalId, title: body.title, kind: body.kind, weeklyTarget: body.weeklyTarget }
+      const habit = { id: 'habit-1', userId: user.id, goalId: body.goalId, title: body.title, kind: body.kind, weeklyTarget: body.weeklyTarget, createdAt: new Date().toISOString() }
       state.habits.push(habit)
       status = 201
       payload = { habit }
@@ -48,6 +48,10 @@ test('pilot creates an account, sets a goal and habit, logs progress, and sees i
   await page.getByLabel('Password').fill('forwardos-test-password')
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Choose your universe' })).toBeVisible()
+  await page.getByRole('button', { name: /Aurora Light/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'aurora')
+  await expect(page.getByRole('heading', { name: 'The person you’re becoming' })).toBeVisible()
 
   await page.getByRole('button', { name: /Add a goal/ }).click()
   await page.getByPlaceholder('e.g. Feel stronger and more energetic').fill('Feel stronger')
@@ -64,5 +68,6 @@ test('pilot creates an account, sets a goal and habit, logs progress, and sees i
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Move for 20 minutes' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'aurora')
   await expect(page.locator('.streak-number')).toContainText('20')
 })
