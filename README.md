@@ -1,8 +1,8 @@
 # ForwardOS
 
-ForwardOS turns real-life actions into sci-fi character progression. Set a goal, connect a good habit to a skill, log an action, and watch XP, missions, and fuel respond. Bad-habit goals use an end-of-week check-in with supportive rewards and no penalties.
+ForwardOS turns real-life actions into sci-fi character progression. Set a goal, connect a good habit to a skill, log an action, and build a character who reflects that progress. Bad habits use an end-of-week check-in with no penalties.
 
-The first release is a responsive web app. It includes account authentication, saved progress, Strength/Focus/Vitality skills, weekly missions, and three fuel-funded expeditions.
+The first release is a responsive web app. It includes account authentication, saved goals and habits, Strength/Focus/Vitality progression, a character profile, a local logbook, and two whole-page themes.
 
 ## Requirements
 
@@ -30,6 +30,8 @@ The first release is a responsive web app. It includes account authentication, s
    npm run dev
    ```
 
+   To create a local demo pilot with three goals, three skill-linked habits, a bad-habit check-in, and several weeks of XP history, run `npm run seed:demo` from `backend/`. The seed creates the synthetic local login `pilot-demo@example.test` / `ForwardOS-Local-Demo-2026!`; the database stores the password as a scrypt hash. The seed is safe to rerun. Do not use these demo credentials for a public production account.
+
 4. In a second terminal, start the web app:
 
    ```sh
@@ -49,9 +51,9 @@ From `backend/`, `npm test` runs the unit and API tests, and `npm run test:e2e` 
 ```text
 backend/src/auth/       password hashing, sessions, and auth routes
 backend/src/db/         MySQL connection and Sequelize models
-backend/src/rules/      pure progression, date, and mission rules
+backend/src/rules/      pure progression and date rules
 backend/src/routes/     authenticated game API
-backend/src/services/   transactional XP and fuel ledger
+backend/src/services/   transactional XP ledger
 frontend/src/components/ mobile-first screens and reusable UI
 frontend/src/lib/       same-origin API client
 ```
@@ -59,9 +61,9 @@ frontend/src/lib/       same-origin API client
 ## Game rules and security
 
 - Good habits have a weekly target from 1 to 7, award XP on a valid daily log, and can only be logged for today or yesterday in the account time zone.
-- Goals grow Strength, Focus, or Vitality. Weekly missions are selected from stable templates using goal skills, underdeveloped skills, and player feedback.
-- Fuel is earned from weekly habit targets, completed missions, and bad-habit weeks within the player’s limit. Bad-habit reviews happen after the week ends and never remove XP or impose a penalty.
-- Ledger events are append-only, idempotent, tagged with a rules version, and written with their cached balance update in one database transaction.
+- Goals grow Strength, Focus, or Vitality. Each good-habit log grows both total character XP and its linked skill.
+- Bad-habit reviews happen after the week ends. They record a self-reported count and never remove XP or impose a penalty.
+- XP ledger events are append-only, idempotent, tagged with a rules version, and written with their cached balance update in one database transaction.
 - Passwords use Node’s scrypt hashing. Session tokens are stored as hashes, cookies are `httpOnly`, and state-changing requests require same-origin checks and a CSRF token.
 - Game reads and writes are scoped to the signed-in user. The repository contains no real user data or credentials.
 
