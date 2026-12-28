@@ -1,16 +1,12 @@
-import { createApp } from './app.js'
+import app from './app.js'
 import { sequelize } from './db/connection.js'
-import * as models from './db/models.js'
 
 const port = Number(process.env.PORT ?? 3000)
-const secureCookies = process.env.NODE_ENV === 'production'
 
 async function start() {
   await sequelize.authenticate()
   if (process.env.DB_SYNC === 'true') await sequelize.sync()
 
-  const allowedOrigins = process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN] : []
-  const app = createApp({ sequelize, models, secureCookies, allowedOrigins })
   const server = app.listen(port, () => {
     process.stdout.write(`ForwardOS API listening on port ${port}\n`)
   })

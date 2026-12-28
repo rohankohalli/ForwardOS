@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-import { createApp } from './app.js'
+import defaultApp, { createApp } from './app.js'
 
 function appWithMocks() {
   const createdUser = { id: 'user-1', email: 'nova@example.com', timeZone: 'UTC' }
@@ -48,6 +48,13 @@ function appWithMocks() {
   const sequelize = { transaction: vi.fn(async (callback) => callback({ id: 'tx-1', LOCK: { UPDATE: 'UPDATE' } })) }
   return { app: createApp({ sequelize, models }), models, sequelize }
 }
+
+describe('Vercel Express entrypoint', () => {
+  it('exports the configured Express app by default', () => {
+    expect(typeof defaultApp).toBe('function')
+    expect(typeof defaultApp.listen).toBe('function')
+  })
+})
 
 describe('HTTP app security basics', () => {
   afterEach(() => vi.restoreAllMocks())

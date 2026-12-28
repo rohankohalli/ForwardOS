@@ -1,6 +1,8 @@
 import express from 'express'
 import { createAuthRouter } from './auth/routes.js'
 import { createGameRouter } from './routes/game.js'
+import { sequelize } from './db/connection.js'
+import * as models from './db/models.js'
 
 function sameOrigin(request, allowedOrigins) {
   const origin = request.get('origin')
@@ -52,3 +54,13 @@ export function createApp({ sequelize, models, secureCookies = false, allowedOri
 
   return app
 }
+
+const allowedOrigins = process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN] : []
+const app = createApp({
+  sequelize,
+  models,
+  secureCookies: process.env.NODE_ENV === 'production',
+  allowedOrigins,
+})
+
+export default app
