@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import NavigationSidebar from './components/NavigationSidebar.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
 import CommandDeck from './components/CommandDeck.jsx'
+import { THEMES } from './styles/themes.js'
 import { api } from './lib/api.js'
 import './App.css'
 
@@ -12,6 +13,15 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [activeSection, setActiveSection] = useState('bridge')
+  const [theme, setTheme] = useState(() => {
+    const stored = window.localStorage.getItem('forwardos-theme')
+    return THEMES.some((option) => option.id === stored) ? stored : 'aurora'
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    window.localStorage.setItem('forwardos-theme', theme)
+  }, [theme])
 
   const refresh = useCallback(async () => {
     const payload = await api.state()
@@ -59,10 +69,10 @@ function App() {
       <section className="main-panel" id="bridge">
         <header className="topbar">
           <div className="breadcrumb"><span>SECTOR 01</span><b>/</b><strong>{activeSection.toUpperCase()}</strong></div>
-          <div className="topbar-right"><span className="sync-status"><i /> PROGRESS SAVED</span><button className="help-button" aria-label="Sign out" title="Sign out" onClick={signOut}>↗</button></div>
+          <div className="topbar-right"><span className="sync-status"><i /> PROGRESS SAVED</span><button className="signout-button" onClick={signOut}><span aria-hidden="true">⇥</span> Sign out</button></div>
         </header>
         {error && <p className="app-alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss">×</button></p>}
-        <CommandDeck user={user} game={game} busy={busy} onAction={perform} onNavigate={(section) => { setActiveSection(section); document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' }) }} />
+        <CommandDeck user={user} game={game} busy={busy} theme={theme} onThemeChange={setTheme} onAction={perform} />
       </section>
     </main>
   )

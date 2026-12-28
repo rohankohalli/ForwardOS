@@ -31,8 +31,4 @@ export const api = {
   async logHabit(id, localDate) { return request(`/api/game/habits/${id}/logs`, { method: 'POST', body: { localDate } }) },
   async reviewBadHabit(id, weekStart, occurrenceCount) { return request(`/api/game/habits/${id}/reviews`, { method: 'POST', body: { weekStart, occurrenceCount } }) },
   async undoLog(id) { return request(`/api/game/logs/${id}/undo`, { method: 'POST', body: {} }) },
-  async missionFeedback(id, rating) { return request(`/api/game/missions/${id}/feedback`, { method: 'POST', body: { rating } }) },
-  async launchExpedition(id, skill, rewardChoice) {
-    return request(`/api/game/expeditions/${id}/launch`, { method: 'POST', body: { skill, rewardChoice } })
-  },
 }

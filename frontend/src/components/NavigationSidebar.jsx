@@ -1,10 +1,9 @@
 const navItems = [
-  { icon: '⌂', label: 'Bridge', href: '#bridge' },
-  { icon: '✦', label: 'Missions', href: '#missions' },
-  { icon: '◎', label: 'Goals', href: '#goals' },
-  { icon: '◈', label: 'Skills', href: '#skills' },
-  { icon: '▤', label: 'Logbook', href: '#logbook' },
-  { icon: '↗', label: 'Expeditions', href: '#expeditions' },
+  { icon: '⌂', label: 'Bridge', id: 'bridge' },
+  { icon: '↗', label: 'Habits', id: 'habits' },
+  { icon: '◎', label: 'Goals', id: 'goals' },
+  { icon: '◈', label: 'Character', id: 'skills' },
+  { icon: '▤', label: 'Logbook', id: 'logbook' },
 ]
 
 export default function NavigationSidebar({ activeSection = 'bridge', onNavigate, user, playerState, onSignOut }) {
@@ -31,16 +30,16 @@ export default function NavigationSidebar({ activeSection = 'bridge', onNavigate
       <nav className="nav-list">
         <p className="eyebrow nav-label">YOUR UNIVERSE</p>
         {navItems.map((item) => (
-          <a className={`nav-item ${activeSection === item.label.toLowerCase() ? 'active' : ''}`} href={item.href} key={item.label} onClick={(event) => onNavigate?.(event, item.label.toLowerCase())}>
+          <a className={`nav-item ${activeSection === item.id ? 'active' : ''}`} href={`#${item.id}`} key={item.label} onClick={(event) => onNavigate?.(event, item.id)}>
             <span className="nav-icon">{item.icon}</span>{item.label}
-            {item.label === 'Missions' && <span className="nav-count">1</span>}
           </a>
         ))}
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="fuel-pill"><span>◉</span><div><b>{playerState?.fuelBalance ?? 0}</b><small>FUEL CELLS</small></div></div>
-        <button className="profile-button" onClick={onSignOut}><span className="profile-dot">{name[0]?.toUpperCase() ?? 'P'}</span><span>{user?.email ?? 'Pilot'}</span><span className="more">↗</span></button>
+        <div className="level-pill"><span>✦</span><div><b>LEVEL {String(level).padStart(2, '0')}</b><small>CHARACTER XP</small></div></div>
+        <div className="profile-button"><span className="profile-dot">{name[0]?.toUpperCase() ?? 'P'}</span><span>{user?.email ?? 'Pilot'}</span></div>
+        <button className="sidebar-signout" onClick={onSignOut}><span aria-hidden="true">⇥</span> Sign out</button>
       </div>
     </aside>
   )

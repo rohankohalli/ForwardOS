@@ -3,8 +3,8 @@
 
 :root {
   font-family: var(--font-body);
-  color: #26334c;
-  background: #f7f9fc;
+  color: var(--color-ink);
+  background: var(--color-paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
