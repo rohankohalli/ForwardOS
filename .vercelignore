@@ -1,0 +1,3 @@
+# Keep challenge records and personal planning out of the deployed artifact.
+evidence/
+docs/

@@ -1,6 +1,9 @@
 # Local working notes and planning material
 /docs/
 
+# Challenge upload pack is submitted separately, not pushed to GitHub
+/evidence/
+
 # Local environment files and credentials
 .env
 .env.*
