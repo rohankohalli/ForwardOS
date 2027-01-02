@@ -1,5 +1,6 @@
 import { sequelize } from '../db/connection.js'
 import * as models from '../db/models.js'
+import { ensureSchema } from '../db/schema.js'
 import { hashPassword } from '../auth/passwords.js'
 import { createLedgerService } from '../services/ledger.js'
 import { RULES_VERSION, xpForLog } from '../rules/progression.js'
@@ -26,7 +27,7 @@ function dateAtWeekday(monday, weekday) {
 
 async function seedDemo() {
   await sequelize.authenticate()
-  if (process.env.DB_SYNC === 'true') await sequelize.sync()
+  if (process.env.DB_SYNC === 'true') await ensureSchema(sequelize)
 
   const initialMonday = addDays(weekStart(localDateInTimeZone(new Date(), 'Asia/Kolkata')), -21)
   const initialTimestamp = new Date(`${initialMonday}T00:00:00.000Z`)

@@ -1,5 +1,6 @@
 import app from './app.js'
 import { sequelize } from './db/connection.js'
+import { ensureSchema } from './db/schema.js'
 
 const DEFAULT_PORT = 3000
 
@@ -37,7 +38,7 @@ function registerShutdown(server, db) {
 async function start() {
   const port = resolvePort()
   await sequelize.authenticate()
-  if (process.env.DB_SYNC === 'true') await sequelize.sync()
+  if (process.env.DB_SYNC === 'true') await ensureSchema(sequelize)
 
   const server = app.listen(port, () => {
     const address = server.address()

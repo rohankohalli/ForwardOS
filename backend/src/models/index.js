@@ -83,7 +83,31 @@ export const LedgerEvent = sequelize.define('LedgerEvent', {
 export const PlayerState = sequelize.define('PlayerState', {
   userId: { type: DataTypes.UUID, primaryKey: true },
   totalXp: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0 } },
+  characterId: { type: DataTypes.ENUM('kaelen', 'lyra', 'soren'), allowNull: false, defaultValue: 'kaelen' },
 }, { tableName: 'player_state', timestamps: true })
+
+export const Mission = sequelize.define('Mission', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userId: { type: DataTypes.UUID, allowNull: false },
+  goalId: { type: DataTypes.UUID, allowNull: true },
+  habitId: { type: DataTypes.UUID, allowNull: true },
+  skill: { type: DataTypes.ENUM('Strength', 'Focus', 'Vitality'), allowNull: true },
+  kind: { type: DataTypes.ENUM('build', 'reduce', 'reflection'), allowNull: false },
+  title: { type: DataTypes.STRING(140), allowNull: false },
+  description: { type: DataTypes.STRING(320), allowNull: false },
+  targetCount: { type: DataTypes.INTEGER, allowNull: false, validate: { min: 1, max: 7 } },
+  progressCount: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, validate: { min: 0, max: 7 } },
+  xpReward: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 25, validate: { min: 10, max: 100 } },
+  difficultyDelta: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  status: { type: DataTypes.ENUM('active', 'completed', 'dismissed'), allowNull: false, defaultValue: 'active' },
+  feedback: { type: DataTypes.ENUM('good', 'notForMe'), allowNull: true },
+  editedByUser: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  weekStart: { type: DataTypes.DATEONLY, allowNull: false },
+  idempotencyKey: { type: DataTypes.STRING(160), allowNull: false, unique: true },
+}, {
+  tableName: 'missions',
+  indexes: [{ fields: ['userId', 'status'] }, { fields: ['userId', 'weekStart'] }],
+})
 
 export const SkillProgress = sequelize.define('SkillProgress', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -125,3 +149,9 @@ User.hasMany(SkillProgress, { foreignKey: 'userId', onDelete: 'CASCADE' })
 SkillProgress.belongsTo(User, { foreignKey: 'userId' })
 User.hasMany(UserSession, { foreignKey: 'userId', onDelete: 'CASCADE' })
 UserSession.belongsTo(User, { foreignKey: 'userId' })
+User.hasMany(Mission, { foreignKey: 'userId', onDelete: 'CASCADE' })
+Mission.belongsTo(User, { foreignKey: 'userId' })
+Goal.hasMany(Mission, { foreignKey: 'goalId', onDelete: 'SET NULL' })
+Mission.belongsTo(Goal, { foreignKey: 'goalId' })
+Habit.hasMany(Mission, { foreignKey: 'habitId', onDelete: 'SET NULL' })
+Mission.belongsTo(Habit, { foreignKey: 'habitId' })

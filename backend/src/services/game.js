@@ -1,8 +1,11 @@
-import { xpForLog, RULES_VERSION } from '../rules/progression.js'
+import { evaluateMilestones, xpForLog, RULES_VERSION } from '../rules/progression.js'
 import { canLogHabitDate, localDateInTimeZone, streakBeforeWeek, weekStart } from '../rules/habits.js'
+import { suggestAdaptiveMission } from '../rules/missions.js'
 import { ServiceError } from './errors.js'
 
 const SKILLS = new Set(['Strength', 'Focus', 'Vitality'])
+const CHARACTER_IDS = new Set(['kaelen', 'lyra', 'soren'])
+const MISSION_FEEDBACK = new Set(['good', 'notForMe'])
 
 function isValidMondayWeek(value) {
   try {
@@ -12,21 +15,80 @@ function isValidMondayWeek(value) {
   }
 }
 
+function buildHabitStats({ habits, goodLogs, timeZone }) {
+  const today = localDateInTimeZone(new Date(), timeZone)
+  const currentWeek = weekStart(today)
+  const stats = {}
+  let maxStreak = 0
+
+  for (const habit of habits) {
+    if (habit.kind !== 'good') continue
+    const habitDates = goodLogs
+      .filter((log) => log.habitId === habit.id && !log.isUndone)
+      .map((log) => log.localDate)
+    const createdDate = habit.createdAt
+      ? localDateInTimeZone(new Date(habit.createdAt), timeZone)
+      : today
+    const streakWeeks = streakBeforeWeek(habitDates, habit.weeklyTarget, createdDate, currentWeek)
+    const thisWeekCount = new Set(habitDates.filter((date) => weekStart(date) === currentWeek)).size
+    if (streakWeeks > maxStreak) maxStreak = streakWeeks
+    stats[habit.id] = { streakWeeks, thisWeekCount }
+  }
+
+  return { stats, maxStreak }
+}
+
 /**
- * Create user-scoped game state, habit logging, review, and undo operations.
+ * Create user-scoped game state, habit logging, adaptive missions, review, and undo operations.
  */
-export function createGameService({ sequelize, User, Goal, Habit, HabitLog, PlayerState, LedgerEvent, SkillProgress, ledger }) {
+export function createGameService({ sequelize, User, Goal, Habit, HabitLog, PlayerState, LedgerEvent, SkillProgress, Mission, ledger }) {
   return {
     async getState(userId) {
-      const [goals, habits, recentLogs, playerState, skills, ledgerEvents] = await Promise.all([
+      const [user, goals, habits, recentLogs, allGoodLogs, playerState, skills, ledgerEvents, missions] = await Promise.all([
+        User.findByPk(userId),
         Goal.findAll({ where: { userId }, order: [['createdAt', 'ASC']] }),
         Habit.findAll({ where: { userId, isActive: true }, order: [['createdAt', 'ASC']] }),
         HabitLog.findAll({ where: { userId }, order: [['loggedAt', 'DESC']], limit: 30 }),
+        HabitLog.findAll({ where: { userId, kind: 'good', isUndone: false } }),
         PlayerState.findByPk(userId),
         SkillProgress.findAll({ where: { userId } }),
         LedgerEvent.findAll({ where: { userId }, order: [['createdAt', 'DESC']], limit: 50 }),
+        Mission ? Mission.findAll({ where: { userId }, order: [['createdAt', 'DESC']], limit: 25 }) : Promise.resolve([]),
       ])
-      return { goals, habits, recentLogs, playerState, skills, ledger: ledgerEvents }
+
+      const timeZone = user?.timeZone ?? 'UTC'
+      const { stats: habitStats, maxStreak } = buildHabitStats({ habits, goodLogs: allGoodLogs, timeZone })
+      const completedMissionsCount = missions.filter((mission) => mission.status === 'completed').length
+      const milestones = evaluateMilestones({
+        totalXp: playerState?.totalXp ?? 0,
+        skills,
+        goalsCount: goals.length,
+        goodLogsCount: allGoodLogs.length,
+        completedMissionsCount,
+        maxStreak,
+      })
+
+      return {
+        goals,
+        habits,
+        recentLogs,
+        playerState,
+        skills,
+        ledger: ledgerEvents,
+        missions,
+        habitStats,
+        milestones,
+      }
+    },
+
+    async updateCharacter(userId, { characterId } = {}) {
+      if (!CHARACTER_IDS.has(characterId)) {
+        throw new ServiceError(400, 'Choose a valid character archetype.')
+      }
+      const state = await PlayerState.findByPk(userId)
+      if (!state) throw new ServiceError(404, 'Player state not found.')
+      await state.update({ characterId })
+      return state
     },
 
     async createGoal(userId, { title: rawTitle, skill }) {
@@ -71,6 +133,44 @@ export function createGameService({ sequelize, User, Goal, Habit, HabitLog, Play
       })
     },
 
+    async updateHabit(userId, habitId, { title: rawTitle, weeklyTarget, weeklyLimit, isActive } = {}) {
+      const habit = await Habit.findOne({ where: { id: habitId, userId } })
+      if (!habit) throw new ServiceError(404, 'Habit not found.')
+
+      const updates = {}
+      if (rawTitle !== undefined) {
+        const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
+        if (!title || title.length > 100) {
+          throw new ServiceError(400, 'Enter a habit title up to 100 characters.')
+        }
+        updates.title = title
+      }
+
+      if (weeklyTarget !== undefined) {
+        if (habit.kind !== 'good' || !Number.isInteger(weeklyTarget) || weeklyTarget < 1 || weeklyTarget > 7) {
+          throw new ServiceError(400, 'Weekly target must be an integer from 1 to 7.')
+        }
+        updates.weeklyTarget = weeklyTarget
+      }
+
+      if (weeklyLimit !== undefined) {
+        if (habit.kind !== 'bad' || !Number.isInteger(weeklyLimit) || weeklyLimit < 0 || weeklyLimit > 7) {
+          throw new ServiceError(400, 'Weekly limit must be an integer from 0 to 7.')
+        }
+        updates.weeklyLimit = weeklyLimit
+      }
+
+      if (isActive !== undefined) {
+        if (typeof isActive !== 'boolean') {
+          throw new ServiceError(400, 'Habit active flag must be a boolean.')
+        }
+        updates.isActive = isActive
+      }
+
+      await habit.update(updates)
+      return habit
+    },
+
     async logGoodHabit(userId, habitId, { localDate: requestedDate } = {}) {
       const habit = await Habit.findOne({ where: { id: habitId, userId, isActive: true } })
       if (!habit) throw new ServiceError(404, 'Habit not found.')
@@ -94,7 +194,7 @@ export function createGameService({ sequelize, User, Goal, Habit, HabitLog, Play
         if (existing) return { conflict: true }
 
         const priorLogs = await HabitLog.findAll({
-          where: { habitId: habit.id, userId, kind: 'good' },
+          where: { habitId: habit.id, userId, kind: 'good', isUndone: false },
           transaction,
         })
         const logWeek = weekStart(localDate)
@@ -216,6 +316,147 @@ export function createGameService({ sequelize, User, Goal, Habit, HabitLog, Play
         }
         throw error
       }
+    },
+
+    async generateMission(userId, { replaceMissionId } = {}) {
+      if (!Mission) throw new ServiceError(500, 'Mission storage is not configured.')
+
+      const [user, goals, habits, goodLogs, priorMissions] = await Promise.all([
+        User.findByPk(userId),
+        Goal.findAll({ where: { userId }, order: [['createdAt', 'ASC']] }),
+        Habit.findAll({ where: { userId, isActive: true }, order: [['createdAt', 'ASC']] }),
+        HabitLog.findAll({ where: { userId, kind: 'good', isUndone: false } }),
+        Mission.findAll({ where: { userId }, order: [['createdAt', 'DESC']], limit: 30 }),
+      ])
+      if (!user) throw new ServiceError(401, 'Sign in to continue.')
+
+      const todayLocalDate = localDateInTimeZone(new Date(), user.timeZone)
+      const currentWeek = weekStart(todayLocalDate)
+      const activeExisting = priorMissions.find((mission) => mission.status === 'active' && mission.weekStart === currentWeek)
+      if (activeExisting && !replaceMissionId) {
+        return { mission: activeExisting, created: false }
+      }
+
+      const excludeKeys = []
+      if (replaceMissionId) {
+        const toReplace = priorMissions.find((mission) => mission.id === replaceMissionId && mission.status === 'active')
+        if (toReplace) {
+          excludeKeys.push(toReplace.idempotencyKey.split(':swap:')[0])
+        }
+      }
+
+      const suggestion = suggestAdaptiveMission({
+        goals,
+        habits,
+        goodLogs,
+        priorMissions,
+        todayLocalDate,
+        excludeKeys,
+      })
+      if (!suggestion) {
+        throw new ServiceError(400, 'Create a goal or habit first so a personal mission can adapt to it.')
+      }
+
+      return sequelize.transaction(async (transaction) => {
+        if (replaceMissionId) {
+          const toDismiss = await Mission.findOne({ where: { id: replaceMissionId, userId, status: 'active' }, transaction })
+          if (toDismiss) await toDismiss.update({ status: 'dismissed' }, { transaction })
+        }
+
+        const uniqueSuffix = priorMissions.length + 1
+        const idempotencyKey = `${suggestion.candidateKey}:swap:${uniqueSuffix}:${Date.now()}`
+        const mission = await Mission.create({
+          userId,
+          goalId: suggestion.goalId,
+          habitId: suggestion.habitId,
+          skill: suggestion.skill,
+          kind: suggestion.kind,
+          title: suggestion.title,
+          description: suggestion.description,
+          targetCount: suggestion.targetCount,
+          progressCount: suggestion.progressCount,
+          xpReward: suggestion.xpReward,
+          difficultyDelta: suggestion.difficultyDelta,
+          status: 'active',
+          weekStart: suggestion.weekStart,
+          idempotencyKey,
+        }, { transaction })
+
+        return { mission, created: true }
+      })
+    },
+
+    async updateMission(userId, missionId, { title: rawTitle, targetCount, status, feedback } = {}) {
+      if (!Mission) throw new ServiceError(500, 'Mission storage is not configured.')
+
+      return sequelize.transaction(async (transaction) => {
+        const mission = await Mission.findOne({
+          where: { id: missionId, userId },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        })
+        if (!mission) throw new ServiceError(404, 'Mission not found.')
+
+        const updates = {}
+        if (feedback !== undefined) {
+          if (feedback !== null && !MISSION_FEEDBACK.has(feedback)) {
+            throw new ServiceError(400, 'Mission feedback must be good or notForMe.')
+          }
+          updates.feedback = feedback
+        }
+
+        if (rawTitle !== undefined) {
+          if (mission.status !== 'active') throw new ServiceError(409, 'Only active missions can be edited.')
+          const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
+          if (!title || title.length > 140) {
+            throw new ServiceError(400, 'Mission title must be 1 to 140 characters.')
+          }
+          updates.title = title
+          updates.editedByUser = true
+        }
+
+        if (targetCount !== undefined) {
+          if (mission.status !== 'active') throw new ServiceError(409, 'Only active missions can be edited.')
+          if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > 7) {
+            throw new ServiceError(400, 'Mission target must be from 1 to 7.')
+          }
+          updates.targetCount = targetCount
+          updates.editedByUser = true
+        }
+
+        if (status === 'dismissed') {
+          if (mission.status === 'completed') throw new ServiceError(409, 'Completed missions cannot be dismissed.')
+          updates.status = 'dismissed'
+          await mission.update(updates, { transaction })
+          return { mission, xpAwarded: 0 }
+        }
+
+        if (status === 'completed') {
+          if (mission.status === 'completed') {
+            if (Object.keys(updates).length) await mission.update(updates, { transaction })
+            return { mission, xpAwarded: 0, duplicate: true }
+          }
+          updates.status = 'completed'
+          updates.progressCount = updates.targetCount ?? mission.targetCount
+          await mission.update(updates, { transaction })
+          await ledger.append({
+            userId,
+            ledger: 'xp',
+            amount: mission.xpReward,
+            rulesVersion: RULES_VERSION,
+            skill: mission.skill,
+            idempotencyKey: `mission:${mission.id}:xp`,
+            referenceType: 'mission',
+            referenceId: mission.id,
+          }, { transaction })
+          return { mission, xpAwarded: mission.xpReward, duplicate: false }
+        }
+
+        if (Object.keys(updates).length) {
+          await mission.update(updates, { transaction })
+        }
+        return { mission, xpAwarded: 0 }
+      })
     },
   }
 }

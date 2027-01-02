@@ -4,6 +4,7 @@ import { ServiceError } from './errors.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const STARTING_SKILLS = ['Strength', 'Focus', 'Vitality']
+const CHARACTER_IDS = new Set(['kaelen', 'lyra', 'soren'])
 
 function validTimeZone(timeZone) {
   try {
@@ -23,9 +24,10 @@ function toPublicUser(user) {
  */
 export function createAuthService({ sequelize, User, UserSession, PlayerState, SkillProgress }) {
   return {
-    async signup({ email: rawEmail, password, timeZone: rawTimeZone }) {
+    async signup({ email: rawEmail, password, timeZone: rawTimeZone, characterId: rawCharacterId }) {
       const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : ''
       const timeZone = rawTimeZone ?? 'UTC'
+      const characterId = CHARACTER_IDS.has(rawCharacterId) ? rawCharacterId : 'kaelen'
 
       if (!EMAIL_PATTERN.test(email) || email.length > 254) {
         throw new ServiceError(400, 'Enter a valid email address.')
@@ -44,7 +46,7 @@ export function createAuthService({ sequelize, User, UserSession, PlayerState, S
       try {
         const result = await sequelize.transaction(async (transaction) => {
           const user = await User.create({ email, passwordHash, timeZone }, { transaction })
-          await PlayerState.create({ userId: user.id }, { transaction })
+          await PlayerState.create({ userId: user.id, characterId }, { transaction })
           await SkillProgress.bulkCreate(
             STARTING_SKILLS.map((skill) => ({ userId: user.id, skill })),
             { transaction },

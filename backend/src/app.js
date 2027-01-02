@@ -41,6 +41,7 @@ function errorHandler(error, request, response, next) {
  */
 export function createApp({ sequelize, models, secureCookies = false, allowedOrigins = [] }) {
   const app = express()
+  app.set('trust proxy', 1)
   app.disable('x-powered-by')
   app.use(express.json({ limit: '16kb' }))
   app.use(createOriginGuard(allowedOrigins))
@@ -64,6 +65,7 @@ export function createApp({ sequelize, models, secureCookies = false, allowedOri
     PlayerState: models.PlayerState,
     LedgerEvent: models.LedgerEvent,
     SkillProgress: models.SkillProgress,
+    Mission: models.Mission,
   }))
 
   app.use(errorHandler)

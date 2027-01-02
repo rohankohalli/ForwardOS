@@ -45,7 +45,7 @@ describe('auth service', () => {
     expect(result.csrfToken).toBeTypeOf('string')
     expect(result.sessionToken).toBeTypeOf('string')
     expect(User.create).toHaveBeenCalledWith(expect.objectContaining({ email: 'pilot@example.test' }), { transaction })
-    expect(PlayerState.create).toHaveBeenCalledWith({ userId: 'user-1' }, { transaction })
+    expect(PlayerState.create).toHaveBeenCalledWith({ userId: 'user-1', characterId: 'kaelen' }, { transaction })
     expect(SkillProgress.bulkCreate).toHaveBeenCalledOnce()
     expect(UserSession.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), { transaction })
   })

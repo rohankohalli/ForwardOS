@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { sequelize } from './connection.js'
-import { Habit, HabitLog, LedgerEvent, PlayerState, SkillProgress, UserSession } from './models.js'
+import { Habit, HabitLog, LedgerEvent, Mission, PlayerState, SkillProgress, UserSession } from './models.js'
 
 afterAll(async () => {
   await sequelize.close()
@@ -41,5 +41,11 @@ describe('persistence model contracts', () => {
     expect(UserSession.rawAttributes.tokenHash.type.options.length).toBe(64)
     expect(UserSession.rawAttributes.csrfToken.allowNull).toBe(false)
     expect(UserSession.rawAttributes.expiresAt.allowNull).toBe(false)
+  })
+
+  it('stores playable character choice on player state and tracks adaptive missions', () => {
+    expect(PlayerState.rawAttributes.characterId.defaultValue).toBe('kaelen')
+    expect(Mission.rawAttributes.idempotencyKey.unique).toBe(true)
+    expect(Mission.rawAttributes.status.defaultValue).toBe('active')
   })
 })

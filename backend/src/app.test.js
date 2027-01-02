@@ -44,6 +44,11 @@ function appWithMocks() {
       findAll: vi.fn(async () => []),
       create: vi.fn(async (values) => ({ id: `event-${values.ledger}`, ...values })),
     },
+    Mission: {
+      findAll: vi.fn(async () => []),
+      findOne: vi.fn(async () => null),
+      create: vi.fn(async (values) => ({ id: 'mission-1', ...values })),
+    },
   }
   const sequelize = { transaction: vi.fn(async (callback) => callback({ id: 'tx-1', LOCK: { UPDATE: 'UPDATE' } })) }
   return { app: createApp({ sequelize, models }), models, sequelize }
@@ -176,5 +181,40 @@ describe('HTTP app security basics', () => {
 
     expect(response.status).toBe(404)
     expect(response.body.error).toBe('Good habit log not found.')
+  })
+
+  it('generates and completes an adaptive mission while persisting character choice', async () => {
+    const { app, models } = appWithMocks()
+    const signup = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'forwardos.test')
+      .set('Origin', 'http://forwardos.test')
+      .send({ email: 'nova@example.com', password: 'forwardos-test-password', characterId: 'lyra' })
+    const cookie = signup.headers['set-cookie'][0].split(';')[0]
+    const headers = { Host: 'forwardos.test', Origin: 'http://forwardos.test', Cookie: cookie, 'x-csrf-token': signup.body.csrfToken }
+
+    expect(models.PlayerState.create).toHaveBeenCalledWith({ userId: 'user-1', characterId: 'lyra' }, expect.anything())
+
+    const gen = await request(app).post('/api/game/missions/generate').set(headers).send({})
+    expect(gen.status).toBe(201)
+    expect(gen.body.mission.skill).toBe('Strength')
+
+    const missionRecord = {
+      ...gen.body.mission,
+      status: 'active',
+      update: vi.fn(async (updates) => Object.assign(missionRecord, updates)),
+    }
+    models.Mission.findOne.mockResolvedValueOnce(missionRecord)
+
+    const completed = await request(app)
+      .patch('/api/game/missions/mission-1')
+      .set(headers)
+      .send({ status: 'completed', feedback: 'good' })
+    expect(completed.status).toBe(200)
+    expect(completed.body.xpAwarded).toBe(gen.body.mission.xpReward)
+    expect(models.LedgerEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({ referenceType: 'mission', referenceId: 'mission-1' }),
+      expect.anything(),
+    )
   })
 })
