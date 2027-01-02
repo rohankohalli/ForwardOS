@@ -1,31 +1,51 @@
 import express from 'express'
-import { createAuthRouter } from './auth/routes.js'
+import { createAuthRouter } from './routes/auth.js'
 import { createGameRouter } from './routes/game.js'
-import { sequelize } from './db/connection.js'
-import * as models from './db/models.js'
+import { sequelize as defaultSequelize } from './db/connection.js'
+import * as defaultModels from './models/index.js'
 
-function sameOrigin(request, allowedOrigins) {
-  const origin = request.get('origin')
-  if (!origin) return false
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+function isAllowedOrigin(request, allowedOrigins) {
+  const originHeader = request.get('origin')
+  const host = request.get('host')
+  if (!originHeader || !host) return false
+
   try {
-    return new URL(origin).origin === `${request.protocol}://${request.get('host')}` || allowedOrigins.has(new URL(origin).origin)
+    const requestOrigin = new URL(originHeader).origin
+    return requestOrigin === `${request.protocol}://${host}` || allowedOrigins.has(requestOrigin)
   } catch {
     return false
   }
 }
 
+function createOriginGuard(allowedOrigins) {
+  const trustedOrigins = new Set(allowedOrigins)
+  return (request, response, next) => {
+    if (SAFE_METHODS.has(request.method)) return next()
+    if (!isAllowedOrigin(request, trustedOrigins)) {
+      return response.status(403).json({ error: 'Request origin is not allowed.' })
+    }
+    return next()
+  }
+}
+
+function errorHandler(error, request, response, next) {
+  if (response.headersSent) return next(error)
+  request.app.get('logger')?.error?.(error)
+  return response.status(500).json({ error: 'Something went wrong.' })
+}
+
+/**
+ * Create a configured Express application for local or serverless execution.
+ */
 export function createApp({ sequelize, models, secureCookies = false, allowedOrigins = [] }) {
   const app = express()
-  const trustedOrigins = new Set(allowedOrigins)
   app.disable('x-powered-by')
   app.use(express.json({ limit: '16kb' }))
-  app.use((request, response, next) => {
-    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return next()
-    if (!sameOrigin(request, trustedOrigins)) return response.status(403).json({ error: 'Request origin is not allowed.' })
-    return next()
-  })
+  app.use(createOriginGuard(allowedOrigins))
 
-  app.get('/api/health', (request, response) => response.json({ status: 'ok' }))
+  app.get('/api/health', (_request, response) => response.json({ status: 'ok' }))
   app.use('/api/auth', createAuthRouter({
     sequelize,
     User: models.User,
@@ -46,19 +66,17 @@ export function createApp({ sequelize, models, secureCookies = false, allowedOri
     SkillProgress: models.SkillProgress,
   }))
 
-  app.use((error, request, response, next) => {
-    if (response.headersSent) return next(error)
-    request.app.get('logger')?.error?.(error)
-    return response.status(500).json({ error: 'Something went wrong.' })
-  })
-
+  app.use(errorHandler)
   return app
 }
 
-const allowedOrigins = process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN] : []
+const allowedOrigins = process.env.FRONTEND_ORIGIN
+  ? process.env.FRONTEND_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : []
+
 const app = createApp({
-  sequelize,
-  models,
+  sequelize: defaultSequelize,
+  models: defaultModels,
   secureCookies: process.env.NODE_ENV === 'production',
   allowedOrigins,
 })

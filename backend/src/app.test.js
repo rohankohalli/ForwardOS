@@ -73,6 +73,28 @@ describe('HTTP app security basics', () => {
     expect(models.User.create).not.toHaveBeenCalled()
   })
 
+  it('allows trusted origins configured in allowedOrigins and rejects others', async () => {
+    const { sequelize, models } = (() => {
+      const base = appWithMocks()
+      return { sequelize: base.sequelize, models: base.models }
+    })()
+    const app = createApp({ sequelize, models, allowedOrigins: ['https://app.forwardos.test'] })
+
+    const blocked = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'api.forwardos.test')
+      .set('Origin', 'https://evil.example')
+      .send({})
+    expect(blocked.status).toBe(403)
+
+    const allowed = await request(app)
+      .post('/api/auth/signup')
+      .set('Host', 'api.forwardos.test')
+      .set('Origin', 'https://app.forwardos.test')
+      .send({ email: 'nova@example.com', password: 'forwardos-test-password' })
+    expect(allowed.status).toBe(201)
+  })
+
   it('creates a user, player state, and hashed session inside one transaction', async () => {
     const { app, models, sequelize } = appWithMocks()
     const response = await request(app)
