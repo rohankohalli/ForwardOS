@@ -1,44 +1,61 @@
+import { Link, NavLink } from 'react-router-dom'
+import { characterProgressForXp, getCharacterById } from '../lib/character.js'
+
 const navItems = [
-  { icon: '⌂', label: 'Bridge', id: 'bridge' },
-  { icon: '↗', label: 'Habits', id: 'habits' },
-  { icon: '◎', label: 'Goals', id: 'goals' },
-  { icon: '◈', label: 'Character', id: 'skills' },
-  { icon: '▤', label: 'Logbook', id: 'logbook' },
+  { icon: '⌂', label: 'Bridge', id: 'bridge', to: '/app', end: true },
+  { icon: '◇', label: 'Missions', id: 'missions', to: '/app/missions' },
+  { icon: '↗', label: 'Habits', id: 'habits', to: '/app/habits' },
+  { icon: '◎', label: 'Goals', id: 'goals', to: '/app/goals' },
+  { icon: '◈', label: 'Character', id: 'skills', to: '/app/skills' },
+  { icon: '▤', label: 'Logbook', id: 'logbook', to: '/app/logbook' },
 ]
 
-export default function NavigationSidebar({ activeSection = 'bridge', onNavigate, user, playerState, onSignOut }) {
-  const name = user?.email?.split('@')[0] ?? 'Pilot'
-  let level = 1
-  let xpRemaining = Math.max(0, playerState?.totalXp ?? 0)
-  while (xpRemaining >= level * 100) { xpRemaining -= level * 100; level += 1 }
+export default function NavigationSidebar({
+  activeSection = 'bridge',
+  onNavigate,
+  user,
+  playerState,
+  characterId = 'kaelen',
+  onSignOut,
+}) {
+  const name = user?.email?.split('@')[0] ?? 'Adventurer'
+  const progress = characterProgressForXp(playerState?.totalXp ?? 0)
+  const character = getCharacterById(characterId)
+
   return (
     <aside className="sidebar" aria-label="Main navigation">
-      <a className="brand" href="#top" aria-label="ForwardOS home">
+      <Link className="brand" to="/" aria-label="ForwardOS landing page">
         <span className="brand-mark">F<span>✦</span></span>
         <span className="brand-name">forward<span>os</span></span>
-      </a>
+      </Link>
 
       <div className="pilot-card">
-        <div className="pilot-avatar" aria-hidden="true"><span>✦</span></div>
+        <img className="sidebar-avatar-img" src={character.portrait} alt={`${character.name} portrait`} />
         <div>
-          <p className="eyebrow">YOUR PILOT</p>
+          <p className="eyebrow">{character.name.toUpperCase()}</p>
           <strong>{name}</strong>
-          <span className="rank">LEVEL {String(level).padStart(2, '0')} <i /> PILOT</span>
+          <span className="rank">LV {String(progress.level).padStart(2, '0')} <i /> {progress.tier.title.toUpperCase()}</span>
         </div>
       </div>
 
-      <nav className="nav-list">
-        <p className="eyebrow nav-label">YOUR UNIVERSE</p>
+      <nav className="nav-list" aria-label="Command Deck sections">
+        <p className="eyebrow nav-label">YOUR JOURNEY</p>
         {navItems.map((item) => (
-          <a className={`nav-item ${activeSection === item.id ? 'active' : ''}`} href={`#${item.id}`} key={item.label} onClick={(event) => onNavigate?.(event, item.id)}>
-            <span className="nav-icon">{item.icon}</span>{item.label}
-          </a>
+          <NavLink
+            className={({ isActive }) => `nav-item ${isActive || activeSection === item.id ? 'active' : ''}`}
+            to={item.to}
+            end={item.end}
+            key={item.label}
+            onClick={() => onNavigate?.(item.id)}
+          >
+            <span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}
+          </NavLink>
         ))}
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="level-pill"><span>✦</span><div><b>LEVEL {String(level).padStart(2, '0')}</b><small>CHARACTER XP</small></div></div>
-        <div className="profile-button"><span className="profile-dot">{name[0]?.toUpperCase() ?? 'P'}</span><span>{user?.email ?? 'Pilot'}</span></div>
+        <div className="level-pill"><span>✦</span><div><b>LEVEL {String(progress.level).padStart(2, '0')}</b><small>{progress.tier.title.toUpperCase()} · {character.title.toUpperCase()}</small></div></div>
+        <div className="profile-button"><span className="profile-dot">{name[0]?.toUpperCase() ?? 'A'}</span><span>{user?.email ?? 'Adventurer'}</span></div>
         <button className="sidebar-signout" onClick={onSignOut}><span aria-hidden="true">⇥</span> Sign out</button>
       </div>
     </aside>

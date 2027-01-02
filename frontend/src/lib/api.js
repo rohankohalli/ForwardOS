@@ -27,6 +27,12 @@ client.interceptors.response.use(
     return payload
   },
   (error) => {
+    if (error.response?.status === 401) {
+      csrfToken = null
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('forwardos:unauthorized'))
+      }
+    }
     const message = error.response?.data?.error ?? 'The request could not be completed.'
     return Promise.reject(new Error(message))
   },
@@ -34,11 +40,12 @@ client.interceptors.response.use(
 
 export const api = {
   async me() { return client.get('/api/auth/me') },
-  async signIn(email, password, createAccount) {
+  async signIn(email, password, createAccount, characterId) {
     return client.post(`/api/auth/${createAccount ? 'signup' : 'login'}`, {
       email,
       password,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      ...(createAccount && characterId ? { characterId } : {}),
     })
   },
   async signOut() {
@@ -47,9 +54,15 @@ export const api = {
     return null
   },
   async state() { return client.get('/api/game/state') },
+  async updateCharacter(characterId) { return client.patch('/api/game/character', { characterId }) },
   async createGoal(title, skill) { return client.post('/api/game/goals', { title, skill }) },
   async createHabit(values) { return client.post('/api/game/habits', values) },
+  async updateHabit(id, updates) { return client.patch(`/api/game/habits/${id}`, updates) },
   async logHabit(id, localDate) { return client.post(`/api/game/habits/${id}/logs`, { localDate }) },
   async reviewBadHabit(id, weekStart, occurrenceCount) { return client.post(`/api/game/habits/${id}/reviews`, { weekStart, occurrenceCount }) },
   async undoLog(id) { return client.post(`/api/game/logs/${id}/undo`, {}) },
+  async generateMission(replaceMissionId) {
+    return client.post('/api/game/missions/generate', replaceMissionId ? { replaceMissionId } : {})
+  },
+  async updateMission(id, updates) { return client.patch(`/api/game/missions/${id}`, updates) },
 }
