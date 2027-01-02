@@ -1,4 +1,4 @@
 export const THEMES = [
-  { id: 'aurora', name: 'Aurora Light', mood: 'Mint · teal · open', colors: ['#39b9aa', '#617de2', '#d1d96b', '#eaf3f0'] },
-  { id: 'deep-space', name: 'Deep Space Dark', mood: 'Midnight · electric · calm', colors: ['#54c8ea', '#9a87ff', '#edca75', '#131b2d'] },
+  { id: 'deep-space', name: 'Obsidian Ember', mood: 'Void · ember · ice-cyan', colors: ['#0b0f17', '#4ad4e6', '#e68a4b', '#d9b85f'] },
+  { id: 'aurora', name: 'Aurora Light', mood: 'Alabaster · slate · bronze', colors: ['#141923', '#0e8598', '#c97732', '#f3f2ee'] },
 ]
